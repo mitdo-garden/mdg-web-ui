@@ -16,7 +16,7 @@ export default function MapView({ onOpen }) {
   const navigate = useNavigate()
   const reviewing = location.pathname.startsWith('/review') || screenPath(location).startsWith('/review')
   const [creating, setCreating] = useState(false)
-  const { q: query, tag, due: onlyDue } = readMapSearch(location.search)
+  const { q: query, tags, due: onlyDue } = readMapSearch(location.search)
   const [tourOpen, setTourOpen] = useState(() => !mapTourSeen())
   const [listBusy, setListBusy] = useState(false)
   const [moreBusy, setMoreBusy] = useState(false)
@@ -25,7 +25,7 @@ export default function MapView({ onOpen }) {
   const pushFilters = (patch) => {
     const search = mapSearch({
       q: Object.prototype.hasOwnProperty.call(patch, 'q') ? patch.q : query,
-      tag: Object.prototype.hasOwnProperty.call(patch, 'tag') ? patch.tag : tag,
+      tags: Object.prototype.hasOwnProperty.call(patch, 'tags') ? patch.tags : tags,
       due: Object.prototype.hasOwnProperty.call(patch, 'due') ? patch.due : onlyDue,
     })
     navigate({ pathname: location.pathname, search }, { replace: true })
@@ -54,11 +54,11 @@ export default function MapView({ onOpen }) {
     const q = query.trim()
     return {
       q: q || undefined,
-      tag: tag || undefined,
+      tag: tags.length ? tags : undefined,
       due: onlyDue || undefined,
       limit: MAP_PAGE_SIZE,
     }
-  }, [query, tag, onlyDue])
+  }, [query, tags, onlyDue])
 
   // Skip the first run — App already loaded the unfiltered page.
   // Do not reset that skip on cleanup: a filter change re-runs this effect,
@@ -87,11 +87,12 @@ export default function MapView({ onOpen }) {
   const nodes = useMemo(() => selectMapNodes(state), [state])
   const mapMeta = state.mapMeta || {}
   const dueCount = Number.isFinite(mapMeta.dueCount) ? mapMeta.dueCount : nodes.filter((n) => n.due <= Date.now()).length
-  const selectedTagCount = tag
-    ? (mapMeta.tagCountTag === tag && Number.isFinite(mapMeta.tagCount) ? mapMeta.tagCount : 0)
+  const tagKey = tags.join('\n').toLowerCase()
+  const selectedTagCount = tags.length
+    ? (mapMeta.tagCountKey === tagKey && Number.isFinite(mapMeta.tagCount) ? mapMeta.tagCount : 0)
     : Number.isFinite(mapMeta.total) ? mapMeta.total : nodes.length
-  const selectedTagDueCount = tag
-    ? (mapMeta.tagCountTag === tag && Number.isFinite(mapMeta.tagDueCount) ? mapMeta.tagDueCount : 0)
+  const selectedTagDueCount = tags.length
+    ? (mapMeta.tagCountKey === tagKey && Number.isFinite(mapMeta.tagDueCount) ? mapMeta.tagDueCount : 0)
     : dueCount
   const total = Number.isFinite(mapMeta.total) ? mapMeta.total : nodes.length
   const hasMore = Boolean(mapMeta.hasMore)
@@ -116,7 +117,7 @@ export default function MapView({ onOpen }) {
       <button className={`chip ${onlyDue ? '' : 'on'}`} onClick={() => pushFilters({ due: false })}>All</button>
       <button className={`chip ${onlyDue ? 'on' : ''}`} onClick={() => pushFilters({ due: true })}>Due ({selectedTagDueCount})</button>
       <input value={query} onChange={(e) => pushFilters({ q: e.target.value })} placeholder="Hunt a tempo…" aria-label="Search tempos" style={{ width: 150 }} />
-      <TagFilter value={tag} onChange={(name) => pushFilters({ tag: name })} />
+      <TagFilter value={tags} onChange={(nextTags) => pushFilters({ tags: nextTags })} />
     </>
   )
 

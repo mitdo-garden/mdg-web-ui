@@ -38,20 +38,38 @@ export function backgroundLocation(location) {
   return { pathname: screenPath(location), search: location.search || '', hash: '', state: null, key: 'bg' }
 }
 
-/** Map filters live in the query string: ?q=&tag=&due=1 */
+/** Map filters live in the query string: ?q=&tag=a&tag=b&due=1 */
 export function readMapSearch(search) {
   const params = new URLSearchParams(search || '')
+  const tags = []
+  const seen = new Set()
+  for (const raw of params.getAll('tag')) {
+    const name = String(raw || '').trim()
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) continue
+    seen.add(key)
+    tags.push(name)
+  }
   return {
     q: params.get('q') || '',
-    tag: params.get('tag') || '',
+    tags,
+    tag: tags[0] || '',
     due: params.get('due') === '1',
   }
 }
 
-export function mapSearch({ q = '', tag = '', due = false } = {}) {
+export function mapSearch({ q = '', tags, tag = '', due = false } = {}) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
-  if (tag) params.set('tag', tag)
+  const names = Array.isArray(tags) ? tags : (tag ? [tag] : [])
+  const seen = new Set()
+  for (const raw of names) {
+    const name = String(raw || '').trim()
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) continue
+    seen.add(key)
+    params.append('tag', name)
+  }
   if (due) params.set('due', '1')
   const search = params.toString()
   return search ? `?${search}` : ''

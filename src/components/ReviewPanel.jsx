@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { useStore } from '../store.jsx'
@@ -21,10 +21,15 @@ import {
   tryTempo,
 } from '../tempoApi.js'
 
-function buildLocalSession(tempos, preferId, tag = '') {
-  const selected = String(tag || '').trim().toLowerCase()
-  const matching = selected
-    ? tempos.filter((t) => (t.tags || []).some((name) => String(name).trim().toLowerCase() === selected))
+function buildLocalSession(tempos, preferId, tags = []) {
+  const selected = (Array.isArray(tags) ? tags : (tags ? [tags] : []))
+    .map((tag) => String(tag).trim().toLowerCase())
+    .filter(Boolean)
+  const matching = selected.length
+    ? tempos.filter((t) => {
+      const names = new Set((t.tags || []).map((name) => String(name).trim().toLowerCase()))
+      return selected.every((tag) => names.has(tag))
+    })
     : tempos
   const due = matching.filter(isDue)
   const list = due.length ? due : [...matching].sort((a, b) => a.confidence - b.confidence).slice(0, 5)
@@ -63,8 +68,8 @@ export default function ReviewPanel({ onOpen }) {
   const { id: routeId } = useParams()
   const routeIdRef = useRef(routeId)
   routeIdRef.current = routeId
-  const { tag } = readMapSearch(location.search)
-  const [s, setS] = useState(() => buildLocalSession(state.tempos, routeId, tag))
+  const selectedTags = useMemo(() => readMapSearch(location.search).tags, [location.search])
+  const [s, setS] = useState(() => buildLocalSession(state.tempos, routeId, selectedTags))
   const temposRef = useRef(state.tempos)
   temposRef.current = state.tempos
   const [loading, setLoading] = useState(tempoApiEnabled())
@@ -82,12 +87,12 @@ export default function ReviewPanel({ onOpen }) {
     setReadyIds(new Set())
     inflightRef.current = new Set()
     if (!tempoApiEnabled()) {
-      setS(buildLocalSession(temposRef.current, preferId, tag))
+      setS(buildLocalSession(temposRef.current, preferId, selectedTags))
       setLoading(false)
       return
     }
     setLoading(true)
-    const review = await tryTempo(() => getReview(tag))
+    const review = await tryTempo(() => getReview(selectedTags))
     if (review?.items) {
       for (const item of review.items) {
         const local = temposRef.current.find((t) => t.id === item.id)
@@ -95,10 +100,10 @@ export default function ReviewPanel({ onOpen }) {
       }
       setS(buildApiSession(review, preferId))
     } else {
-      setS(buildLocalSession(temposRef.current, preferId, tag))
+      setS(buildLocalSession(temposRef.current, preferId, selectedTags))
     }
     setLoading(false)
-  }, [dispatch, tag])
+  }, [dispatch, selectedTags])
 
   useEffect(() => {
     loadSession()

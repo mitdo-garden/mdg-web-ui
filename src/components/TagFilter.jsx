@@ -10,16 +10,21 @@ function tagRows(res) {
     .filter((row) => row.name)
 }
 
-export default function TagFilter({ value, onChange }) {
+export default function TagFilter({ value = [], onChange }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [options, setOptions] = useState([])
   const [hi, setHi] = useState(0)
   const [busy, setBusy] = useState(false)
 
+  const selected = Array.isArray(value) ? value : (value ? [value] : [])
+  const selectedKeys = new Set(selected.map((name) => String(name).toLowerCase()))
+
   const choices = [
-    ...(draft.trim() ? [] : [{ name: '', label: 'Every tag' }]),
-    ...options.map((row) => ({ name: row.name, label: row.name, count: row.count })),
+    ...(draft.trim() ? [] : selected.length ? [{ name: '', label: 'Clear all tags' }] : [{ name: '', label: 'Every tag' }]),
+    ...options
+      .filter((row) => !selectedKeys.has(row.name.toLowerCase()))
+      .map((row) => ({ name: row.name, label: row.name, count: row.count })),
   ]
   const active = Math.min(hi, Math.max(0, choices.length - 1))
 
@@ -44,9 +49,18 @@ export default function TagFilter({ value, onChange }) {
   }, [open, draft])
 
   const pick = (name) => {
-    onChange(name)
+    if (!name) {
+      onChange([])
+    } else {
+      const key = name.toLowerCase()
+      if (!selectedKeys.has(key)) onChange([...selected, name])
+    }
     setDraft('')
-    setOpen(false)
+    setOpen(true)
+  }
+
+  const remove = (name) => {
+    onChange(selected.filter((item) => item.toLowerCase() !== name.toLowerCase()))
   }
 
   const onKeyDown = (e) => {
@@ -69,20 +83,20 @@ export default function TagFilter({ value, onChange }) {
 
   return (
     <div className="tag-filter">
-      {value && (
-        <span className="tag-filter-picked" title={value}>
-          {value}
-          <button type="button" className="tag-x" aria-label={`Clear ${value}`} onClick={() => pick('')}>×</button>
+      {selected.map((name) => (
+        <span className="tag-filter-picked" title={name} key={name.toLowerCase()}>
+          {name}
+          <button type="button" className="tag-x" aria-label={`Clear ${name}`} onClick={() => remove(name)}>×</button>
         </span>
-      )}
+      ))}
       <input
         value={draft}
         onChange={(e) => { setDraft(e.target.value); setHi(0); setOpen(true) }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        placeholder={value ? 'Change tag' : 'Search tags'}
-        aria-label="Filter by tag"
+        placeholder={selected.length ? 'Add tag' : 'Search tags'}
+        aria-label="Filter by tags"
         role="combobox"
         aria-expanded={open}
         aria-autocomplete="list"
@@ -92,7 +106,7 @@ export default function TagFilter({ value, onChange }) {
       {open && (
         <ul className="tag-menu" id="tag-filter-list" role="listbox">
           {choices.map((choice, i) => (
-            <li key={choice.name || 'every'} role="presentation">
+            <li key={choice.name ? choice.name.toLowerCase() : 'clear'} role="presentation">
               <button
                 type="button"
                 role="option"

@@ -104,9 +104,14 @@ export function applyScheduleToStore(schedule, local = {}) {
 // ---- Review ----
 
 /** Lightweight queue: { source, items: [{ id, name, tags, confidence, due }] }. */
-export function getReview(tag = '') {
-  const qs = tag ? `?tag=${encodeURIComponent(tag)}` : ''
-  return tempoJson(`/tempos/review${qs}`)
+export function getReview(tags = '') {
+  const names = Array.isArray(tags) ? tags : (tags ? [tags] : [])
+  const qs = new URLSearchParams()
+  for (const name of names) {
+    if (String(name || '').trim()) qs.append('tag', String(name).trim())
+  }
+  const suffix = qs.toString() ? `?${qs}` : ''
+  return tempoJson(`/tempos/review${suffix}`)
 }
 
 /** Card payload for one review tempo (content, examples, media, tags). */
@@ -272,7 +277,8 @@ export function mapToGarden(map) {
       dueCount: Number(map?.dueCount) || 0,
       tagCount: Number(map?.tagCount) || 0,
       tagDueCount: Number(map?.tagDueCount) || 0,
-      tagCountTag: String(map?.tag || ''),
+      tagCountKey: (Array.isArray(map?.tags) ? map.tags : (map?.tag ? [map.tag] : []))
+        .join('\n').toLowerCase(),
     },
   }
 }
