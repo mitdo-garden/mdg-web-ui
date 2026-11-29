@@ -236,7 +236,13 @@ export function getMap(params = {}) {
   const qs = new URLSearchParams()
   if (params.q) qs.set('q', params.q)
   if (params.due) qs.set('due', 'true')
-  if (params.tag) qs.set('tag', params.tag)
+  const names = Array.isArray(params.tags)
+    ? params.tags
+    : (params.tag ? [params.tag] : [])
+  for (const name of names) {
+    const value = String(name || '').trim()
+    if (value) qs.append('tag', value)
+  }
   const limit = Number.isFinite(params.limit) ? params.limit : MAP_PAGE_SIZE
   const offset = Number.isFinite(params.offset) ? params.offset : 0
   qs.set('limit', String(limit))
@@ -278,7 +284,10 @@ export function mapToGarden(map) {
       tagCount: Number(map?.tagCount) || 0,
       tagDueCount: Number(map?.tagDueCount) || 0,
       tagCountKey: (Array.isArray(map?.tags) ? map.tags : (map?.tag ? [map.tag] : []))
-        .join('\n').toLowerCase(),
+        .map((name) => String(name).trim().toLowerCase())
+        .filter(Boolean)
+        .sort()
+        .join('\n'),
     },
   }
 }

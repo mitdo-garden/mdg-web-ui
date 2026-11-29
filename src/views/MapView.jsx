@@ -16,7 +16,8 @@ export default function MapView({ onOpen }) {
   const navigate = useNavigate()
   const reviewing = location.pathname.startsWith('/review') || screenPath(location).startsWith('/review')
   const [creating, setCreating] = useState(false)
-  const { q: query, tags, due: onlyDue } = readMapSearch(location.search)
+  const mapSearchState = useMemo(() => readMapSearch(location.search), [location.search])
+  const { q: query, tags, due: onlyDue } = mapSearchState
   const [tourOpen, setTourOpen] = useState(() => !mapTourSeen())
   const [listBusy, setListBusy] = useState(false)
   const [moreBusy, setMoreBusy] = useState(false)
@@ -65,7 +66,7 @@ export default function MapView({ onOpen }) {
   // and resetting the flag made every change look like the first run.
   useEffect(() => {
     if (!tempoApiEnabled()) return undefined
-    const hasFilter = Boolean(mapParams.q || mapParams.tag || mapParams.due)
+    const hasFilter = Boolean(mapParams.q || mapParams.tags?.length || mapParams.due)
     if (!filtersReady.current) {
       filtersReady.current = true
       if (!hasFilter) return undefined
@@ -87,7 +88,7 @@ export default function MapView({ onOpen }) {
   const nodes = useMemo(() => selectMapNodes(state), [state])
   const mapMeta = state.mapMeta || {}
   const dueCount = Number.isFinite(mapMeta.dueCount) ? mapMeta.dueCount : nodes.filter((n) => n.due <= Date.now()).length
-  const tagKey = tags.join('\n').toLowerCase()
+  const tagKey = [...tags].map((name) => name.toLowerCase()).sort().join('\n')
   const selectedTagCount = tags.length
     ? (mapMeta.tagCountKey === tagKey && Number.isFinite(mapMeta.tagCount) ? mapMeta.tagCount : 0)
     : Number.isFinite(mapMeta.total) ? mapMeta.total : nodes.length
