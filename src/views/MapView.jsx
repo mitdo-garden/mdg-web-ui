@@ -55,7 +55,7 @@ export default function MapView({ onOpen }) {
     const q = query.trim()
     return {
       q: q || undefined,
-      tag: tags.length ? tags : undefined,
+      tags: tags.length ? tags : undefined,
       due: onlyDue || undefined,
       limit: MAP_PAGE_SIZE,
     }

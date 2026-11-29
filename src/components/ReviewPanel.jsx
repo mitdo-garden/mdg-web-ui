@@ -28,7 +28,7 @@ function buildLocalSession(tempos, preferId, tags = []) {
   const matching = selected.length
     ? tempos.filter((t) => {
       const names = new Set((t.tags || []).map((name) => String(name).trim().toLowerCase()))
-      return selected.every((tag) => names.has(tag))
+      return selected.some((tag) => names.has(tag))
     })
     : tempos
   const due = matching.filter(isDue)
