@@ -87,6 +87,9 @@ export default function MapView({ onOpen }) {
   const nodes = useMemo(() => selectMapNodes(state), [state])
   const mapMeta = state.mapMeta || {}
   const dueCount = Number.isFinite(mapMeta.dueCount) ? mapMeta.dueCount : nodes.filter((n) => n.due <= Date.now()).length
+  const selectedDueCount = tag
+    ? (mapMeta.tagDueCountTag === tag && Number.isFinite(mapMeta.tagDueCount) ? mapMeta.tagDueCount : 0)
+    : dueCount
   const total = Number.isFinite(mapMeta.total) ? mapMeta.total : nodes.length
   const hasMore = Boolean(mapMeta.hasMore)
   const tempoCount = nodes.length
@@ -101,14 +104,14 @@ export default function MapView({ onOpen }) {
 
   const reviewButton = (
     <button type="button" data-tour="review" aria-pressed={reviewing} onClick={() => navigate({ pathname: paths.review, search: location.search })}>
-      Review{dueCount ? ` ${dueCount}` : ''}
+      Review{selectedDueCount ? ` ${selectedDueCount}` : ''}
     </button>
   )
 
   const filters = (
     <>
       <button className={`chip ${onlyDue ? '' : 'on'}`} onClick={() => pushFilters({ due: false })}>All</button>
-      <button className={`chip ${onlyDue ? 'on' : ''}`} onClick={() => pushFilters({ due: true })}>Due ({dueCount})</button>
+      <button className={`chip ${onlyDue ? 'on' : ''}`} onClick={() => pushFilters({ due: true })}>Due ({selectedDueCount})</button>
       <input value={query} onChange={(e) => pushFilters({ q: e.target.value })} placeholder="Hunt a tempo…" aria-label="Search tempos" style={{ width: 150 }} />
       <TagFilter value={tag} onChange={(name) => pushFilters({ tag: name })} />
     </>
@@ -153,8 +156,8 @@ export default function MapView({ onOpen }) {
               <div className="tempo-peek-titles">
                 <h2 id="review-title">Review</h2>
                 <p className="sm muted" style={{ margin: 0 }}>
-                  {dueCount
-                    ? `${dueCount} ${dueCount === 1 ? 'tempo is' : 'tempos are'} waiting. Say each one in your own words.`
+                  {selectedDueCount
+                    ? `${selectedDueCount} ${selectedDueCount === 1 ? 'tempo is' : 'tempos are'} waiting. Say each one in your own words.`
                     : 'Nothing is due. A short extra round is ready if you want it.'}
                 </p>
               </div>

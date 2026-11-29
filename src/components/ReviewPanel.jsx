@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { ArrowUpRight } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
 import { isDue, tone, LEVELS } from '../lib.js'
 import { useDarkMode } from '../theme.js'
-import { paths } from '../paths.js'
+import { paths, readMapSearch, mapSearch } from '../paths.js'
 import Burst from './Burst.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery, { MediaHints } from './MediaGallery.jsx'
+import TagFilter from './TagFilter.jsx'
 import {
   applyScheduleToStore,
   getReview,
@@ -21,9 +22,13 @@ import {
   tryTempo,
 } from '../tempoApi.js'
 
-function buildLocalSession(tempos, preferId) {
-  const due = tempos.filter(isDue)
-  const list = due.length ? due : [...tempos].sort((a, b) => a.confidence - b.confidence).slice(0, 5)
+function buildLocalSession(tempos, preferId, tag = '') {
+  const selected = String(tag || '').trim().toLowerCase()
+  const matching = selected
+    ? tempos.filter((t) => (t.tags || []).some((name) => String(name).trim().toLowerCase() === selected))
+    : tempos
+  const due = matching.filter(isDue)
+  const list = due.length ? due : [...matching].sort((a, b) => a.confidence - b.confidence).slice(0, 5)
   const queue = list.map((t) => t.id)
   const at = preferId ? queue.indexOf(preferId) : 0
   return {
@@ -55,10 +60,14 @@ export default function ReviewPanel({ onOpen }) {
   const { state, dispatch } = useStore()
   const { dark } = useDarkMode()
   const navigate = useNavigate()
+  const location = useLocation()
   const { id: routeId } = useParams()
   const routeIdRef = useRef(routeId)
   routeIdRef.current = routeId
-  const [s, setS] = useState(() => buildLocalSession(state.tempos, routeId))
+  const { tag } = readMapSearch(location.search)
+  const [s, setS] = useState(() => buildLocalSession(state.tempos, routeId, tag))
+  const temposRef = useRef(state.tempos)
+  temposRef.current = state.tempos
   const [loading, setLoading] = useState(tempoApiEnabled())
   const [readyIds, setReadyIds] = useState(() => new Set())
   const readyRef = useRef(readyIds)
@@ -74,29 +83,27 @@ export default function ReviewPanel({ onOpen }) {
     setReadyIds(new Set())
     inflightRef.current = new Set()
     if (!tempoApiEnabled()) {
-      setS(buildLocalSession(state.tempos, preferId))
+      setS(buildLocalSession(temposRef.current, preferId, tag))
       setLoading(false)
       return
     }
     setLoading(true)
-    const review = await tryTempo(() => getReview())
+    const review = await tryTempo(() => getReview(tag))
     if (review?.items) {
       for (const item of review.items) {
-        const local = state.tempos.find((t) => t.id === item.id)
+        const local = temposRef.current.find((t) => t.id === item.id)
         dispatch({ type: 'hydrateTempo', tempo: reviewQueueItemToStore(item, local) })
       }
       setS(buildApiSession(review, preferId))
     } else {
-      setS(buildLocalSession(state.tempos, preferId))
+      setS(buildLocalSession(temposRef.current, preferId, tag))
     }
     setLoading(false)
-  }, [dispatch, state.tempos])
+  }, [dispatch, tag])
 
   useEffect(() => {
     loadSession()
-    // Only on mount — "Review again" calls loadSession explicitly.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [loadSession])
 
   const done = !loading && s.i >= s.queue.length
   const currentId = !done ? s.queue[s.i] : null
@@ -213,9 +220,26 @@ export default function ReviewPanel({ onOpen }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  const { tag: activeTag } = readMapSearch()
+
+  const changeTag = (name) => {
+    const filters = readMapSearch(location.search)
+    navigate({
+      pathname: location.pathname,
+      search: mapSearch({ q: filters.q, tag: name, due: filters.due }),
+    }, { replace: true })
+  }
+
+  const tagFilterRow = (
+    <div className="review-tag-filter" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+      <TagFilter value={tag} onChange={changeTag} />
+    </div>
+  )
+
   if (loading) {
     return (
       <div className="review">
+        {tagFilterRow}
         <div className="card" style={{ textAlign: 'center', padding: 32 }}>
           <p className="muted">Loading review…</p>
         </div>
@@ -227,6 +251,7 @@ export default function ReviewPanel({ onOpen }) {
     const good = s.results.filter((r) => r.n >= 4).length
     return (
       <div className="review">
+        {tagFilterRow}
         <div className="card" style={{ textAlign: 'center', padding: 32, position: 'relative' }}>
           <Burst k={burst} />
           <h1>All done!</h1>
@@ -256,6 +281,7 @@ export default function ReviewPanel({ onOpen }) {
   if (!t) {
     return (
       <div className="review">
+        {tagFilterRow}
         <div className="card" style={{ textAlign: 'center', padding: 32 }}>
           <p className="muted">Couldn’t load this tempo.</p>
         </div>
@@ -269,6 +295,7 @@ export default function ReviewPanel({ onOpen }) {
 
   return (
     <div className="review">
+      {tagFilterRow}
       <div className="head">
         <b style={{ fontWeight: 500 }}>{s.i + 1} / {s.queue.length}</b>
         <div className="sp" />
@@ -365,6 +392,19 @@ export default function ReviewPanel({ onOpen }) {
         ))}
       </div>
       <div className="xs faint" style={{ textAlign: 'center', marginTop: 8 }}>Space flips the card. Then press 1–5.</div>
+
+      <div style={{ marginTop: 12 }}>
+        <TagFilter
+          value={activeTag}
+          onChange={(tag) => {
+            const m = tag ? { tag } : {}
+            navigate({ pathname: paths.review, search: mapSearch(m) }, { replace: true })
+          }}
+          onClear={() => {
+            navigate({ pathname: paths.review, search: '' }, { replace: true })
+          }}
+        />
+      </div>
     </div>
   )
 }

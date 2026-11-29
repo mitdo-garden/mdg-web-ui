@@ -104,8 +104,9 @@ export function applyScheduleToStore(schedule, local = {}) {
 // ---- Review ----
 
 /** Lightweight queue: { source, items: [{ id, name, tags, confidence, due }] }. */
-export function getReview() {
-  return tempoJson('/tempos/review')
+export function getReview(tag = '') {
+  const qs = tag ? `?tag=${encodeURIComponent(tag)}` : ''
+  return tempoJson(`/tempos/review${qs}`)
 }
 
 /** Card payload for one review tempo (content, examples, media, tags). */
@@ -269,6 +270,8 @@ export function mapToGarden(map) {
       offset: Number(map?.offset) || 0,
       hasMore: Boolean(map?.hasMore),
       dueCount: Number(map?.dueCount) || 0,
+      tagDueCount: Number(map?.tagDueCount) || 0,
+      tagDueCountTag: String(map?.tag || ''),
     },
   }
 }
