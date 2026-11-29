@@ -270,8 +270,9 @@ export function mapToGarden(map) {
       offset: Number(map?.offset) || 0,
       hasMore: Boolean(map?.hasMore),
       dueCount: Number(map?.dueCount) || 0,
+      tagCount: Number(map?.tagCount) || 0,
       tagDueCount: Number(map?.tagDueCount) || 0,
-      tagDueCountTag: String(map?.tag || ''),
+      tagCountTag: String(map?.tag || ''),
     },
   }
 }
