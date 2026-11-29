@@ -5,11 +5,10 @@ import { useStore } from '../store.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
 import { isDue, tone, LEVELS } from '../lib.js'
 import { useDarkMode } from '../theme.js'
-import { paths, readMapSearch, mapSearch } from '../paths.js'
+import { paths, readMapSearch } from '../paths.js'
 import Burst from './Burst.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery, { MediaHints } from './MediaGallery.jsx'
-import TagFilter from './TagFilter.jsx'
 import {
   applyScheduleToStore,
   getReview,
@@ -220,26 +219,9 @@ export default function ReviewPanel({ onOpen }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const { tag: activeTag } = readMapSearch()
-
-  const changeTag = (name) => {
-    const filters = readMapSearch(location.search)
-    navigate({
-      pathname: location.pathname,
-      search: mapSearch({ q: filters.q, tag: name, due: filters.due }),
-    }, { replace: true })
-  }
-
-  const tagFilterRow = (
-    <div className="review-tag-filter" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-      <TagFilter value={tag} onChange={changeTag} />
-    </div>
-  )
-
   if (loading) {
     return (
       <div className="review">
-        {tagFilterRow}
         <div className="card" style={{ textAlign: 'center', padding: 32 }}>
           <p className="muted">Loading review…</p>
         </div>
@@ -251,7 +233,6 @@ export default function ReviewPanel({ onOpen }) {
     const good = s.results.filter((r) => r.n >= 4).length
     return (
       <div className="review">
-        {tagFilterRow}
         <div className="card" style={{ textAlign: 'center', padding: 32, position: 'relative' }}>
           <Burst k={burst} />
           <h1>All done!</h1>
@@ -281,7 +262,6 @@ export default function ReviewPanel({ onOpen }) {
   if (!t) {
     return (
       <div className="review">
-        {tagFilterRow}
         <div className="card" style={{ textAlign: 'center', padding: 32 }}>
           <p className="muted">Couldn’t load this tempo.</p>
         </div>
@@ -295,7 +275,6 @@ export default function ReviewPanel({ onOpen }) {
 
   return (
     <div className="review">
-      {tagFilterRow}
       <div className="head">
         <b style={{ fontWeight: 500 }}>{s.i + 1} / {s.queue.length}</b>
         <div className="sp" />
@@ -392,19 +371,6 @@ export default function ReviewPanel({ onOpen }) {
         ))}
       </div>
       <div className="xs faint" style={{ textAlign: 'center', marginTop: 8 }}>Space flips the card. Then press 1–5.</div>
-
-      <div style={{ marginTop: 12 }}>
-        <TagFilter
-          value={activeTag}
-          onChange={(tag) => {
-            const m = tag ? { tag } : {}
-            navigate({ pathname: paths.review, search: mapSearch(m) }, { replace: true })
-          }}
-          onClear={() => {
-            navigate({ pathname: paths.review, search: '' }, { replace: true })
-          }}
-        />
-      </div>
     </div>
   )
 }
