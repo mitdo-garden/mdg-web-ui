@@ -295,7 +295,12 @@ export function mapToGarden(map) {
 function gardenLoadKey(params = {}) {
   return JSON.stringify({
     q: params.q || '',
-    tag: params.tag || '',
+    tags: (Array.isArray(params.tags)
+      ? params.tags
+      : (params.tag ? [params.tag] : []))
+      .map((name) => String(name).trim().toLowerCase())
+      .filter(Boolean)
+      .sort(),
     due: Boolean(params.due),
     offset: Number.isFinite(params.offset) ? params.offset : 0,
     limit: Number.isFinite(params.limit) ? params.limit : MAP_PAGE_SIZE,
