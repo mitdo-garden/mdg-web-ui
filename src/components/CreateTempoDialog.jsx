@@ -21,7 +21,7 @@ import MarkdownEditor from './MarkdownEditor.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery from './MediaGallery.jsx'
 import { createAndDispatch } from '../garden.js'
-import { patchReminder, postExample, postMedia, putTags, tempoApiEnabled } from '../tempoApi.js'
+import { exampleText, patchReminder, postExample, postMedia, putTags, tempoApiEnabled } from '../tempoApi.js'
 import TagSearchStatus from './TagSearchStatus.jsx'
 import { buildTagChoices, normalizeTag, useTagLookup } from '../tagSuggest.js'
 
@@ -31,25 +31,51 @@ function localDueValue(ms = Date.now()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export default function CreateTempoDialog({ onClose }) {
+export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   const { state, dispatch } = useStore()
   const { dark } = useDarkMode()
   const confirm = useConfirm()
   const closeRef = useRef(null)
   const nameRef = useRef(null)
+  const initial = initialDraft && typeof initialDraft === 'object' ? initialDraft : {}
+  const initialName = clampEntityName(String(initial.name || ''))
+  const initialContent = String(initial.content || '')
+  const initialTags = Array.isArray(initial.tags)
+    ? initial.tags.map((tag) => normalizeTag(tag)).filter(Boolean)
+    : []
+  const initialExamples = Array.isArray(initial.examples)
+    ? initial.examples.map((example) => exampleText(example).trim()).filter(Boolean)
+    : []
+  const initialMedia = Array.isArray(initial.media)
+    ? initial.media.map((item, index) => ({
+      ...item,
+      id: item?.id || `m${Date.now()}-${index}`,
+      title: item?.title || '',
+    }))
+    : []
+  const initialConfidence = Math.min(5, Math.max(1, Number(initial.confidence) || 1))
+  const initialDue = Number.isFinite(Number(initial.due)) ? Number(initial.due) : Date.now()
+  const initialReminder = {
+    ...defaultReminder(),
+    ...(initial.reminder || {}),
+    channels: {
+      ...defaultReminder().channels,
+      ...(initial.reminder?.channels || {}),
+    },
+  }
   const [busy, setBusy] = useState(false)
-  const [name, setName] = useState('')
-  const [content, setContent] = useState('')
-  const [tags, setTags] = useState([])
+  const [name, setName] = useState(initialName)
+  const [content, setContent] = useState(initialContent)
+  const [tags, setTags] = useState(initialTags)
   const [tagDraft, setTagDraft] = useState('')
   const [tagOpen, setTagOpen] = useState(false)
   const [tagHi, setTagHi] = useState(0)
-  const [examples, setExamples] = useState([])
+  const [examples, setExamples] = useState(initialExamples)
   const [exampleDraft, setExampleDraft] = useState('')
-  const [media, setMedia] = useState([])
-  const [confidence, setConfidence] = useState(1)
-  const [dueLocal, setDueLocal] = useState(() => localDueValue())
-  const [reminder, setReminder] = useState(() => defaultReminder())
+  const [media, setMedia] = useState(initialMedia)
+  const [confidence, setConfidence] = useState(initialConfidence)
+  const [dueLocal, setDueLocal] = useState(() => localDueValue(initialDue))
+  const [reminder, setReminder] = useState(initialReminder)
   const [tab, setTab] = useState('content')
   const [seenTabs, setSeenTabs] = useState(() => new Set(['content']))
 

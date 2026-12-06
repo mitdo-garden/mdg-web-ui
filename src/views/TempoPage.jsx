@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Loader2, Sparkles, Trash2, X } from 'lucide-react'
+import { CopyPlus, Loader2, Sparkles, Trash2, X } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { tone, LEVELS, CHANNELS, MODES, generateExample, MAX_ENTITY_NAME, clampEntityName, scaleForName, nameLen } from '../lib.js'
 import { selectTempo } from '../selectors.js'
@@ -8,6 +8,7 @@ import MediaGallery from '../components/MediaGallery.jsx'
 import Burst from '../components/Burst.jsx'
 import MarkdownEditor from '../components/MarkdownEditor.jsx'
 import DueBadge from '../components/DueBadge.jsx'
+import CreateTempoDialog from '../components/CreateTempoDialog.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
 import { useDarkMode } from '../theme.js'
 import {
@@ -148,6 +149,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
   const [saved, setSaved] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
   const [tagOpen, setTagOpen] = useState(false)
+  const [copyOpen, setCopyOpen] = useState(false)
   const confirm = useConfirm()
   const closeRef = useRef(null)
   const [tagHi, setTagHi] = useState(0)
@@ -169,7 +171,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
     }
   }, [onBack])
 
-  useEffect(() => { setTagDraft(''); setTagOpen(false); setTagHi(0); setCustom('') }, [id])
+  useEffect(() => { setTagDraft(''); setTagOpen(false); setTagHi(0); setCustom(''); setCopyOpen(false) }, [id])
 
   useEffect(() => {
     let active = true
@@ -568,8 +570,26 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
       </section>
         </div>
       )}
+      {copyOpen && (
+        <CreateTempoDialog
+          onClose={() => setCopyOpen(false)}
+          initialDraft={{
+            name: t.name,
+            content: t.content,
+            tags: t.tags,
+            examples: t.examples,
+            media: t.media,
+            confidence: t.confidence,
+            due: t.due,
+            reminder: t.reminder,
+          }}
+        />
+      )}
     </>,
-    <button type="button" className="ghost" style={{ color: 'var(--red)' }} onClick={onDelete} aria-label="Delete tempo"><Trash2 size={15} aria-hidden /></button>,
+    <>
+      <button type="button" className="ghost" onClick={() => setCopyOpen(true)} aria-label="Copy as new tempo"><CopyPlus size={15} aria-hidden /></button>
+      <button type="button" className="ghost" style={{ color: 'var(--red)' }} onClick={onDelete} aria-label="Delete tempo"><Trash2 size={15} aria-hidden /></button>
+    </>,
     tabs,
   )
 }
