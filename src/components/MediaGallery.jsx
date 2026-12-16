@@ -247,27 +247,7 @@ function Shelf({ kind, items, onRemove, oneAtATime, tempoId }) {
 }
 
 function AddForm({ kind, onAdd }) {
-  const [title, setTitle] = useState('')
-  const [url, setUrl] = useState('')
   const [err, setErr] = useState('')
-
-  const add = (next) => {
-    onAdd(next)
-    setTitle('')
-    setUrl('')
-    setErr('')
-  }
-
-  const submit = (e) => {
-    e.preventDefault()
-    const link = url.trim()
-    if (!link) return
-    if (kind.id !== 'video' && youtubeId(link)) {
-      setErr('YouTube links go on the Video tab.')
-      return
-    }
-    add({ kind: kind.id, url: link, title: title.trim() })
-  }
 
   const onFile = (e) => {
     const file = e.target.files?.[0]
@@ -278,29 +258,21 @@ function AddForm({ kind, onAdd }) {
       setErr(checked.error)
       return
     }
-    add({ kind: kind.id, file, title: title.trim() || file.name })
+    onAdd({ kind: kind.id, file, title: file.name })
+    setErr('')
   }
 
-  const linkHint = kind.id === 'video' ? 'Paste a video or YouTube link' : kind.id === 'image' ? 'Paste an image link' : 'Paste a sound link'
-
   return (
-    <form className="media-add" onSubmit={submit}>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Caption" aria-label={`${kind.label} caption`} />
-      <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={linkHint} aria-label={`${kind.label} link`} />
-      <div className="row">
-        <button type="submit" disabled={!url.trim()}>Add {kind.label.toLowerCase()}</button>
-        <label className="ghost" style={{ cursor: 'pointer' }}>
-          Upload
-          <input type="file" accept={kind.accept} hidden onChange={onFile} aria-label={`Upload ${kind.label.toLowerCase()}`} />
-        </label>
-      </div>
+    <div className="media-add">
+      <label className="ghost" style={{ cursor: 'pointer' }}>
+        Upload {kind.label.toLowerCase()}
+        <input type="file" accept={kind.accept} hidden onChange={onFile} aria-label={`Upload ${kind.label.toLowerCase()}`} />
+      </label>
       {err && <div className="xs" style={{ color: 'var(--red)' }}>{err}</div>}
       <div className="xs faint">
-        {kind.id === 'video'
-          ? `A link is the better choice for video. Uploads stay under ${Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.`
-          : `Uploads stay under ${Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.`}
+        Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.
       </div>
-    </form>
+    </div>
   )
 }
 
@@ -319,34 +291,19 @@ export function MediaHints({ items = [] }) {
 
 export default function MediaGallery({ items = [], mode = 'view', onAdd, onRemove, tempoId = '' }) {
   const editing = mode === 'edit'
-  const groups = groupsOf(items).filter((g) => editing || g.items.length)
-  const [tab, setTab] = useState(() => (groups.find((g) => g.items.length) || groups[0])?.id || 'image')
-  const current = groups.find((g) => g.id === tab) || groups[0]
-  if (!current) return null
-
-  const showTabs = groups.length > 1
+  const groups = groupsOf(items)
+  const visible = groups.filter((g) => editing || g.items.length)
+  if (!visible.length) return null
 
   return (
     <div className={`media-board ${editing ? '' : 'media-compact'}`}>
-      {showTabs && (
-        <div className="tabs" role="tablist" aria-label="Media">
-          {groups.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              role="tab"
-              aria-selected={g.id === current.id}
-              className={g.id === current.id ? 'on' : ''}
-              onClick={() => setTab(g.id)}
-            >
-              {g.plural}{g.items.length ? ` ${g.items.length}` : ''}
-            </button>
-          ))}
-        </div>
-      )}
-      {!showTabs && <h3>{current.plural}</h3>}
-      <Shelf kind={current} items={current.items} onRemove={onRemove} oneAtATime={!editing} tempoId={tempoId} />
-      {editing && <AddForm key={current.id} kind={current} onAdd={onAdd} />}
+      {visible.map((group) => (
+        <section key={group.id}>
+          <h3>{group.plural}{group.items.length ? ` ${group.items.length}` : ''}</h3>
+          <Shelf kind={group} items={group.items} onRemove={onRemove} oneAtATime={false} tempoId={tempoId} />
+          {editing && <AddForm key={group.id} kind={group} onAdd={onAdd} />}
+        </section>
+      ))}
     </div>
   )
 }
