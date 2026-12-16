@@ -509,6 +509,19 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
         <h2>Name</h2>
         <NameField key={t.id} name={t.name ?? ''} onSave={saveName} />
       </section>
+
+      <section className="card tempo-media-card">
+        <h2>Media ({(t.media || []).length})</h2>
+        <MediaGallery
+          key={t.id}
+          mode="edit"
+          tempoId={t.id}
+          items={t.media}
+          onAdd={onAddMedia}
+          onRemove={onRemoveMedia}
+        />
+      </section>
+
       <section className="card">
         <h2>Tags</h2>
       <div className="tag-row" aria-label="Tags">
@@ -564,18 +577,6 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
         {loading
           ? <ContentLoading />
           : <ContentEditor key={t.id} content={t.content ?? ''} onSave={saveContent} />}
-      </section>
-
-      <section className="card">
-        <h2>Media ({(t.media || []).length})</h2>
-        <MediaGallery
-          key={t.id}
-          mode="edit"
-          tempoId={t.id}
-          items={t.media}
-          onAdd={onAddMedia}
-          onRemove={onRemoveMedia}
-        />
       </section>
         </div>
       )}

@@ -246,7 +246,7 @@ function Shelf({ kind, items, onRemove, oneAtATime, tempoId }) {
   return <VideoShelf items={items} onRemove={onRemove} oneAtATime={oneAtATime} tempoId={tempoId} />
 }
 
-function AddForm({ kind, onAdd }) {
+function AddForm({ kind, onAdd, compact = false }) {
   const [err, setErr] = useState('')
 
   const onFile = (e) => {
@@ -269,9 +269,11 @@ function AddForm({ kind, onAdd }) {
         <input type="file" accept={kind.accept} hidden onChange={onFile} aria-label={`Upload ${kind.label.toLowerCase()}`} />
       </label>
       {err && <div className="xs" style={{ color: 'var(--red)' }}>{err}</div>}
-      <div className="xs faint">
-        Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.
-      </div>
+      {!compact && (
+        <div className="xs faint">
+          Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.
+        </div>
+      )}
     </div>
   )
 }
@@ -292,18 +294,33 @@ export function MediaHints({ items = [] }) {
 export default function MediaGallery({ items = [], mode = 'view', onAdd, onRemove, tempoId = '' }) {
   const editing = mode === 'edit'
   const groups = groupsOf(items)
-  const visible = groups.filter((g) => editing || g.items.length)
-  if (!visible.length) return null
+  const visible = groups.filter((g) => g.items.length)
+  if (!editing && !visible.length) return null
 
   return (
     <div className={`media-board ${editing ? '' : 'media-compact'}`}>
       {visible.map((group) => (
-        <section key={group.id}>
-          <h3>{group.plural}{group.items.length ? ` ${group.items.length}` : ''}</h3>
+        <section key={group.id} className="media-section">
+          <div className="media-section-head">
+            <h3>{group.plural}</h3>
+            <span className="media-count">{group.items.length}</span>
+          </div>
           <Shelf kind={group} items={group.items} onRemove={onRemove} oneAtATime={false} tempoId={tempoId} />
-          {editing && <AddForm key={group.id} kind={group} onAdd={onAdd} />}
         </section>
       ))}
+      {editing && (
+        <section className="media-section media-upload-panel">
+          <div className="media-section-head">
+            <h3>Add attachments</h3>
+          </div>
+          <div className="media-upload-grid">
+            {groups.map((group) => (
+              <AddForm key={group.id} kind={group} onAdd={onAdd} compact />
+            ))}
+          </div>
+          <p className="xs faint media-upload-hint">Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.</p>
+        </section>
+      )}
     </div>
   )
 }
