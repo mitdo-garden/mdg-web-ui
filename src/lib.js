@@ -34,6 +34,13 @@ export const UPLOAD_ALLOWLIST = Object.freeze({
   }),
 })
 
+export const UPLOAD_ACCEPT = [
+  'image/*',
+  'audio/*',
+  'video/*',
+  '.pdf', '.txt', '.doc', '.docx', '.xls', '.xlsx',
+].join(',')
+
 function fileExt(name = '') {
   const idx = String(name).lastIndexOf('.')
   if (idx < 0) return ''
@@ -55,6 +62,28 @@ export function validateUploadFile(kind, file) {
     return { ok: false, error: 'Unsupported file extension.' }
   }
   return { ok: true }
+}
+
+export function inferUploadKind(file) {
+  const mime = String(file?.type || '').toLowerCase()
+  const ext = fileExt(file?.name || '')
+  for (const kind of ['image', 'audio', 'video', 'file']) {
+    const policy = UPLOAD_ALLOWLIST[kind]
+    if (!policy) continue
+    if (policy.mime.includes(mime) || policy.ext.includes(ext)) return kind
+  }
+  return ''
+}
+
+export function validateAnyUploadFile(file) {
+  if (!file) return { ok: false, error: 'Choose a file first.' }
+  if (file.size <= 0) return { ok: false, error: 'The file is empty.' }
+  if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: 'File is too large (max 10 MB).' }
+  const kind = inferUploadKind(file)
+  if (!kind) return { ok: false, error: 'Unsupported file type.' }
+  const checked = validateUploadFile(kind, file)
+  if (!checked.ok) return checked
+  return { ok: true, kind }
 }
 
 export function youtubeId(url) {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
 import { tempoURL } from '../config.js'
-import { MAX_UPLOAD_BYTES, MEDIA_KINDS, validateUploadFile, youtubeId } from '../lib.js'
+import { MAX_UPLOAD_BYTES, MEDIA_KINDS, UPLOAD_ACCEPT, validateAnyUploadFile, youtubeId } from '../lib.js'
 
 function groupsOf(items = []) {
   return MEDIA_KINDS.map((kind) => ({
@@ -246,34 +246,32 @@ function Shelf({ kind, items, onRemove, oneAtATime, tempoId }) {
   return <VideoShelf items={items} onRemove={onRemove} oneAtATime={oneAtATime} tempoId={tempoId} />
 }
 
-function AddForm({ kind, onAdd, compact = false }) {
+function UploadForm({ onAdd }) {
   const [err, setErr] = useState('')
 
   const onFile = (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const checked = validateUploadFile(kind.id, file)
+    const checked = validateAnyUploadFile(file)
     if (!checked.ok) {
       setErr(checked.error)
       return
     }
-    onAdd({ kind: kind.id, file, title: file.name })
+    onAdd({ kind: checked.kind, file, title: file.name })
     setErr('')
   }
 
   return (
     <div className="media-add">
       <label className="ghost" style={{ cursor: 'pointer' }}>
-        Upload {kind.label.toLowerCase()}
-        <input type="file" accept={kind.accept} hidden onChange={onFile} aria-label={`Upload ${kind.label.toLowerCase()}`} />
+        Upload attachment
+        <input type="file" accept={UPLOAD_ACCEPT} hidden onChange={onFile} aria-label="Upload attachment" />
       </label>
       {err && <div className="xs" style={{ color: 'var(--red)' }}>{err}</div>}
-      {!compact && (
-        <div className="xs faint">
-          Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.
-        </div>
-      )}
+      <div className="xs faint">
+        Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.
+      </div>
     </div>
   )
 }
@@ -313,12 +311,7 @@ export default function MediaGallery({ items = [], mode = 'view', onAdd, onRemov
           <div className="media-section-head">
             <h3>Add attachments</h3>
           </div>
-          <div className="media-upload-grid">
-            {groups.map((group) => (
-              <AddForm key={group.id} kind={group} onAdd={onAdd} compact />
-            ))}
-          </div>
-          <p className="xs faint media-upload-hint">Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.</p>
+          <UploadForm onAdd={onAdd} />
         </section>
       )}
     </div>
