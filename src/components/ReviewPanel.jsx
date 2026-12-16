@@ -294,6 +294,13 @@ export default function ReviewPanel({ onOpen }) {
       </div>
       <div className="bar"><i style={{ width: `${(s.i / s.queue.length) * 100}%` }} /></div>
 
+      {s.flip && ready && (t.media || []).length > 0 && (
+        <div className="card review-media-card" style={{ marginTop: 10 }}>
+          <h2>On this tempo</h2>
+          <MediaGallery key={t.id} items={t.media} tempoId={t.id} />
+        </div>
+      )}
+
       <div
         className={`card flash ${s.flip ? 'is-back' : ''}`}
         key={t.id + String(s.flip)}
@@ -350,13 +357,6 @@ export default function ReviewPanel({ onOpen }) {
           </>
         )}
       </div>
-
-      {s.flip && ready && (t.media || []).length > 0 && (
-        <div className="card" style={{ marginTop: 12 }}>
-          <h2>On this tempo</h2>
-          <MediaGallery key={t.id} items={t.media} tempoId={t.id} />
-        </div>
-      )}
 
       <div style={{ marginTop: 12 }}>
         <ExampleList
