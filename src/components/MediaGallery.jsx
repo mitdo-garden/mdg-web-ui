@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
-import { MEDIA_KINDS, youtubeId } from '../lib.js'
-
-const FILE_LIMIT = 1_200_000
+import { MAX_UPLOAD_BYTES, MEDIA_KINDS, validateUploadFile, youtubeId } from '../lib.js'
 
 function groupsOf(items = []) {
   return MEDIA_KINDS.map((kind) => ({
@@ -154,6 +152,21 @@ function SoundShelf({ items, onRemove }) {
   ))
 }
 
+function FileShelf({ items, onRemove }) {
+  return items.map((item) => (
+    <Clip key={item.id} item={item} onRemove={onRemove}>
+      <a href={item.url} target="_blank" rel="noreferrer" className="ghost">
+        {item.fileName || item.title || 'Open file'}
+      </a>
+      {Number(item.sizeBytes) > 0 && (
+        <div className="xs faint" style={{ marginTop: 6 }}>
+          {(Number(item.sizeBytes) / 1024).toFixed(1)} KB
+        </div>
+      )}
+    </Clip>
+  ))
+}
+
 function VideoShelf({ items, onRemove, oneAtATime }) {
   const [picked, setPicked] = useState(items[0]?.id)
   if (oneAtATime && items.length > 1) {
@@ -191,6 +204,7 @@ function Shelf({ kind, items, onRemove, oneAtATime }) {
   if (!items.length) return <p className="sm faint media-empty">No {kind.plural.toLowerCase()} yet.</p>
   if (kind.id === 'image') return <ImageShelf items={items} onRemove={onRemove} />
   if (kind.id === 'audio') return <SoundShelf items={items} onRemove={onRemove} />
+  if (kind.id === 'file') return <FileShelf items={items} onRemove={onRemove} />
   return <VideoShelf items={items} onRemove={onRemove} oneAtATime={oneAtATime} />
 }
 
@@ -221,18 +235,12 @@ function AddForm({ kind, onAdd }) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const prefix = kind.id === 'image' ? 'image/' : kind.id === 'audio' ? 'audio/' : 'video/'
-    if (!file.type.startsWith(prefix)) {
-      setErr(`Choose a ${kind.label.toLowerCase()} file.`)
+    const checked = validateUploadFile(kind.id, file)
+    if (!checked.ok) {
+      setErr(checked.error)
       return
     }
-    if (file.size > FILE_LIMIT) {
-      setErr('That file is too large to keep in the app. Paste a link instead.')
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => add({ kind: kind.id, url: reader.result, title: title.trim() || file.name })
-    reader.readAsDataURL(file)
+    add({ kind: kind.id, file, title: title.trim() || file.name })
   }
 
   const linkHint = kind.id === 'video' ? 'Paste a video or YouTube link' : kind.id === 'image' ? 'Paste an image link' : 'Paste a sound link'
@@ -251,8 +259,8 @@ function AddForm({ kind, onAdd }) {
       {err && <div className="xs" style={{ color: 'var(--red)' }}>{err}</div>}
       <div className="xs faint">
         {kind.id === 'video'
-          ? 'A link is the better choice for video. Uploads stay under 1 MB.'
-          : 'Uploads stay under 1 MB.'}
+          ? `A link is the better choice for video. Uploads stay under ${Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.`
+          : `Uploads stay under ${Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.`}
       </div>
     </form>
   )

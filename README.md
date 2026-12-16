@@ -26,6 +26,44 @@ npm run dev               # http://localhost:5173
 
 Register Google redirect URI: `http://localhost:8080/auth/google/callback` (on **mdg-auth-svc**, not this app).
 
+## macOS desktop app (Electron)
+
+This repo now includes a desktop wrapper for macOS in [mdg-web-ui/desktop/main.cjs](desktop/main.cjs).
+
+Default behavior: desktop serves the built UI from a local `http://127.0.0.1:*` server, so you can remove the hosted web frontend and keep only backend services.
+
+Desktop API endpoints come from [mdg-web-ui/.env.desktop](.env.desktop). Point those URLs to your backend host (not CloudFront web hosting).
+
+For OAuth redirect and CORS from desktop loopback origin, enable backend config:
+- `frontend.allow_desktop_origin: true` in `mdg-auth-svc`
+- `frontend.allow_desktop_origin: true` in `mdg-tempo-svc`
+
+- Dev desktop app (opens local Vite):
+
+```bash
+npm run desktop:dev
+```
+
+- Start desktop app (local built UI + remote backend APIs from `.env.production`):
+
+```bash
+npm run desktop:start
+```
+
+Desktop build uses `--base ./` so assets load correctly from `file://` inside Electron.
+
+- Build macOS `.dmg`:
+
+```bash
+npm run desktop:pack
+```
+
+Optional override target URL:
+
+```bash
+MITDO_DESKTOP_URL=https://mitdo.cloud npm run desktop:start
+```
+
 ## Structure
 
 ```

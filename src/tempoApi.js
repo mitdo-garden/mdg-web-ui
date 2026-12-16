@@ -204,6 +204,17 @@ export function postMedia(id, { kind, url, title }) {
   })
 }
 
+export function uploadMedia(id, { kind, file, title }) {
+  const form = new FormData()
+  form.set('kind', String(kind || '').trim())
+  form.set('file', file)
+  if (title) form.set('title', String(title).trim())
+  return tempoJson(`/tempos/${encodeURIComponent(id)}/media`, {
+    method: 'POST',
+    body: form,
+  })
+}
+
 export function deleteMedia(id, mediaId) {
   return tempoJson(`/tempos/${encodeURIComponent(id)}/media/${encodeURIComponent(mediaId)}`, {
     method: 'DELETE',

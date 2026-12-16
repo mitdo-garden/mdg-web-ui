@@ -26,6 +26,7 @@ import {
   postReview,
   putTags,
   tempoApiEnabled,
+  uploadMedia,
   tryTempo,
 } from '../tempoApi.js'
 import { apiUpdateTempo, deleteAndDispatch } from '../garden.js'
@@ -380,16 +381,23 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
 
   const onAddMedia = async (item) => {
     let media = null
-    if (tempoApiEnabled() && item.url && !String(item.url).startsWith('data:')) {
+    const localFileUrl = (!tempoApiEnabled() && item.file instanceof File) ? URL.createObjectURL(item.file) : ''
+    if (tempoApiEnabled() && item.file instanceof File) {
+      media = await tryTempo(() => uploadMedia(t.id, item))
+    } else if (tempoApiEnabled() && item.url && !String(item.url).startsWith('data:')) {
       media = await tryTempo(() => postMedia(t.id, item))
     }
     dispatch({
       type: 'addMedia',
       id: t.id,
       kind: item.kind,
-      url: media?.url || item.url,
+      url: media?.url || item.url || localFileUrl,
       title: media?.title || item.title || '',
       mediaId: media?.id,
+      source: media?.source,
+      fileName: media?.fileName,
+      mimeType: media?.mimeType,
+      sizeBytes: media?.sizeBytes,
     })
   }
 

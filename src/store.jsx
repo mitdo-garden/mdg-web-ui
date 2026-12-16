@@ -85,7 +85,16 @@ function reducer(s, a) {
     case 'addMedia':
       return updTempo(s, a.id, (t) => ({
         ...t,
-        media: [...(t.media || []), { id: a.mediaId || ('m' + Date.now()), kind: a.kind, url: a.url, title: a.title || '' }],
+        media: [...(t.media || []), {
+          id: a.mediaId || ('m' + Date.now()),
+          kind: a.kind,
+          url: a.url,
+          title: a.title || '',
+          source: a.source,
+          fileName: a.fileName,
+          mimeType: a.mimeType,
+          sizeBytes: a.sizeBytes,
+        }],
       }))
     case 'removeMedia':
       return updTempo(s, a.id, (t) => ({ ...t, media: (t.media || []).filter((m) => m.id !== a.mediaId) }))

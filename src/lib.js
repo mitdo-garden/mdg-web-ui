@@ -10,7 +10,52 @@ export const MEDIA_KINDS = [
   { id: 'image', label: 'Image', plural: 'Images', accept: 'image/*' },
   { id: 'audio', label: 'Sound', plural: 'Sound', accept: 'audio/*' },
   { id: 'video', label: 'Video', plural: 'Video', accept: 'video/*' },
+  { id: 'file', label: 'File', plural: 'Files', accept: '.pdf,.txt,.doc,.docx,.xls,.xlsx' },
 ]
+
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+export const UPLOAD_ALLOWLIST = Object.freeze({
+  image: Object.freeze({
+    mime: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'],
+    ext: ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif'],
+  }),
+  audio: Object.freeze({
+    mime: ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/flac', 'audio/x-flac', 'audio/webm'],
+    ext: ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.webm'],
+  }),
+  video: Object.freeze({
+    mime: ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska'],
+    ext: ['.mp4', '.webm', '.mov', '.mkv'],
+  }),
+  file: Object.freeze({
+    mime: ['application/pdf', 'text/plain', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    ext: ['.pdf', '.txt', '.doc', '.docx', '.xls', '.xlsx'],
+  }),
+})
+
+function fileExt(name = '') {
+  const idx = String(name).lastIndexOf('.')
+  if (idx < 0) return ''
+  return String(name).slice(idx).toLowerCase()
+}
+
+export function validateUploadFile(kind, file) {
+  if (!file) return { ok: false, error: 'Choose a file first.' }
+  if (file.size <= 0) return { ok: false, error: 'The file is empty.' }
+  if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: 'File is too large (max 10 MB).' }
+  const policy = UPLOAD_ALLOWLIST[kind]
+  if (!policy) return { ok: false, error: 'Unsupported upload kind.' }
+  const mime = String(file.type || '').toLowerCase()
+  const ext = fileExt(file.name)
+  if (!policy.mime.includes(mime)) {
+    return { ok: false, error: 'Unsupported file type.' }
+  }
+  if (!policy.ext.includes(ext)) {
+    return { ok: false, error: 'Unsupported file extension.' }
+  }
+  return { ok: true }
+}
 
 export function youtubeId(url) {
   try {

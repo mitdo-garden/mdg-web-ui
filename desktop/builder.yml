@@ -1,0 +1,11 @@
+appId: cloud.mitdo.garden.desktop
+productName: Mitdo Garden
+asar: true
+files:
+  - desktop/**
+  - dist/**
+  - package.json
+mac:
+  category: public.app-category.productivity
+  target:
+    - dmg

@@ -2,25 +2,39 @@
   "name": "mitdo-garden-app",
   "private": true,
   "version": "0.1.0",
+  "main": "desktop/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite --mode development",
     "build": "vite build --mode production",
     "build:test": "vite build --mode test",
+    "desktop:build": "vite build --mode desktop --base ./",
     "preview": "vite preview --mode production",
-    "preview:test": "vite preview --mode test"
+    "preview:test": "vite preview --mode test",
+    "desktop:dev": "concurrently -k \"npm:dev\" \"wait-on tcp:5173 && cross-env MITDO_DESKTOP_URL=http://localhost:5173 electron .\"",
+    "desktop:start": "npm run desktop:build && electron .",
+    "desktop:pack": "npm run desktop:build && electron-builder --mac --config desktop/builder.yml"
   },
   "dependencies": {
     "@uiw/react-md-editor": "^4.1.2",
     "lucide-react": "^0.462.0",
     "marked": "^18.1.1",
     "mermaid": "^11.17.2",
+    "mime-types": "^3.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.1.2",
-    "vite": "^8.3.4"
+    "concurrently": "^9.1.2",
+    "cross-env": "^10.1.0",
+    "electron": "^37.7.1",
+    "electron-builder": "^26.0.12",
+    "vite": "^8.3.4",
+    "wait-on": "^8.0.5"
+  },
+  "build": {
+    "extends": "./desktop/builder.yml"
   }
 }

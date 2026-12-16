@@ -21,7 +21,7 @@ import MarkdownEditor from './MarkdownEditor.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery from './MediaGallery.jsx'
 import { createAndDispatch } from '../garden.js'
-import { exampleText, patchReminder, postExample, postMedia, putTags, tempoApiEnabled } from '../tempoApi.js'
+import { exampleText, patchReminder, postExample, postMedia, putTags, tempoApiEnabled, uploadMedia } from '../tempoApi.js'
 import TagSearchStatus from './TagSearchStatus.jsx'
 import { buildTagChoices, normalizeTag, useTagLookup } from '../tagSuggest.js'
 
@@ -205,7 +205,22 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
         }))
       }
       for (const item of media) {
-        if (item.url && !String(item.url).startsWith('data:')) {
+        if (item.file instanceof File) {
+          jobs.push(uploadMedia(id, item).then((saved) => {
+            dispatch({
+              type: 'addMedia',
+              id,
+              kind: item.kind,
+              url: saved?.url || '',
+              title: saved?.title || item.title || '',
+              mediaId: saved?.id || item.id,
+              source: saved?.source,
+              fileName: saved?.fileName,
+              mimeType: saved?.mimeType,
+              sizeBytes: saved?.sizeBytes,
+            })
+          }))
+        } else if (item.url && !String(item.url).startsWith('data:')) {
           jobs.push(postMedia(id, item).then((saved) => {
             dispatch({
               type: 'addMedia',
@@ -214,6 +229,10 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
               url: saved?.url || item.url,
               title: saved?.title || item.title || '',
               mediaId: saved?.id || item.id,
+              source: saved?.source,
+              fileName: saved?.fileName,
+              mimeType: saved?.mimeType,
+              sizeBytes: saved?.sizeBytes,
             })
           }))
         } else {
@@ -437,7 +456,16 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                   <MediaGallery
                     mode="edit"
                     items={media}
-                    onAdd={(item) => setMedia((list) => [...list, { ...item, id: `m${Date.now()}` }])}
+                    onAdd={(item) => {
+                      const next = { ...item, id: `m${Date.now()}` }
+                      if (item.file instanceof File && !item.url) {
+                        next.url = URL.createObjectURL(item.file)
+                        next.fileName = item.file.name
+                        next.sizeBytes = item.file.size
+                        next.mimeType = item.file.type
+                      }
+                      setMedia((list) => [...list, next])
+                    }}
                     onRemove={(mediaId) => setMedia((list) => list.filter((item) => item.id !== mediaId))}
                   />
                 </section>
