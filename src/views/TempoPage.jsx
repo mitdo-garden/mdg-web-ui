@@ -571,6 +571,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
         <MediaGallery
           key={t.id}
           mode="edit"
+          tempoId={t.id}
           items={t.media}
           onAdd={onAddMedia}
           onRemove={onRemoveMedia}

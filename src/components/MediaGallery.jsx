@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
+import { apiFetch } from '../api.js'
+import { tempoURL } from '../config.js'
 import { MAX_UPLOAD_BYTES, MEDIA_KINDS, validateUploadFile, youtubeId } from '../lib.js'
 
 function groupsOf(items = []) {
@@ -10,8 +12,10 @@ function groupsOf(items = []) {
   }))
 }
 
-function Video({ item }) {
-  const yt = youtubeId(item.url)
+function Video({ item, tempoId }) {
+  const mediaURL = resolveMediaURL(item.url)
+  const url = resolveUploadURL(item, tempoId) || mediaURL
+  const yt = youtubeId(url)
   if (yt) {
     return (
       <iframe
@@ -22,7 +26,77 @@ function Video({ item }) {
       />
     )
   }
-  return <video src={item.url} controls preload="metadata" />
+  return <video src={url} controls preload="metadata" />
+}
+
+function isProtectedMediaURL(url) {
+  return Boolean(extractProtectedMediaPath(url))
+}
+
+function extractProtectedMediaPath(url) {
+  const raw = String(url || '').trim()
+  if (!raw) return ''
+  try {
+    const u = new URL(raw, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
+    const path = `${u.pathname}${u.search}`
+    return /\/tempos\/[^/]+\/media\/[^/]+\/file(?:\?|$)/.test(path) ? path : ''
+  } catch {
+    return ''
+  }
+}
+
+function resolveMediaURL(url) {
+  const raw = String(url || '').trim()
+  if (!raw) return ''
+  const path = extractProtectedMediaPath(raw)
+  if (!path) return raw
+  return tempoURL(path)
+}
+
+function resolveUploadURL(item, tempoId) {
+  const source = String(item?.source || '').toLowerCase()
+  const mediaId = String(item?.id || '').trim()
+  const tID = String(tempoId || '').trim()
+  if (source !== 'upload' || !mediaId || !tID) return ''
+  return tempoURL(`/tempos/${encodeURIComponent(tID)}/media/${encodeURIComponent(mediaId)}/file`)
+}
+
+function SecureImage({ item, alt = '', tempoId = '' }) {
+  const src = String(item?.url || '')
+  const uploadURL = resolveUploadURL(item, tempoId)
+  const [resolved, setResolved] = useState(uploadURL || src)
+
+  useEffect(() => {
+    let active = true
+    let localURL = ''
+
+    const raw = String(src || '')
+    const normalized = uploadURL || resolveMediaURL(raw)
+    const shouldFetch = Boolean(uploadURL || isProtectedMediaURL(raw))
+    if (!raw || raw.startsWith('data:') || !shouldFetch) {
+      setResolved(normalized)
+      return () => {}
+    }
+
+    ;(async () => {
+      try {
+        const res = await apiFetch(normalized)
+        if (!res.ok) throw new Error(`media ${res.status}`)
+        const blob = await res.blob()
+        localURL = URL.createObjectURL(blob)
+        if (active) setResolved(localURL)
+      } catch {
+        if (active) setResolved(normalized)
+      }
+    })()
+
+    return () => {
+      active = false
+      if (localURL) URL.revokeObjectURL(localURL)
+    }
+  }, [src, uploadURL])
+
+  return <img src={resolved} alt={alt} />
 }
 
 function RemoveButton({ item, onRemove }) {
@@ -34,7 +108,7 @@ function RemoveButton({ item, onRemove }) {
   )
 }
 
-function Lightbox({ items, index, onClose, onIndex }) {
+function Lightbox({ items, index, onClose, onIndex, tempoId }) {
   const closeRef = useRef(null)
   const item = items[index]
 
@@ -83,7 +157,7 @@ function Lightbox({ items, index, onClose, onIndex }) {
         </button>
       )}
       <figure onClick={(e) => e.stopPropagation()}>
-        <img src={item.url} alt={item.title || 'Image'} />
+        <SecureImage item={item} tempoId={tempoId} alt={item.title || 'Image'} />
         {item.title && <figcaption>{item.title}{items.length > 1 ? ` · ${index + 1} / ${items.length}` : ''}</figcaption>}
       </figure>
       {items.length > 1 && (
@@ -101,7 +175,7 @@ function Lightbox({ items, index, onClose, onIndex }) {
   )
 }
 
-function ImageShelf({ items, onRemove }) {
+function ImageShelf({ items, onRemove, tempoId }) {
   const [openId, setOpenId] = useState(null)
   const index = items.findIndex((m) => m.id === openId)
 
@@ -111,7 +185,7 @@ function ImageShelf({ items, onRemove }) {
         {items.map((m) => (
           <figure key={m.id} className="media-shot">
             <button type="button" className="media-open" aria-label={`View ${m.title || 'image'} larger`} onClick={() => setOpenId(m.id)}>
-              <img src={m.url} alt="" />
+              <SecureImage item={m} tempoId={tempoId} alt="" />
             </button>
             <figcaption>
               <span>{m.title || 'Image'}</span>
@@ -126,6 +200,7 @@ function ImageShelf({ items, onRemove }) {
           index={index}
           onClose={() => setOpenId(null)}
           onIndex={(next) => setOpenId(items[next].id)}
+          tempoId={tempoId}
         />
       )}
     </>
@@ -144,18 +219,18 @@ function Clip({ item, onRemove, children }) {
   )
 }
 
-function SoundShelf({ items, onRemove }) {
+function SoundShelf({ items, onRemove, tempoId }) {
   return items.map((m) => (
     <Clip key={m.id} item={m} onRemove={onRemove}>
-      <audio src={m.url} controls preload="metadata" />
+      <audio src={resolveUploadURL(m, tempoId) || resolveMediaURL(m.url)} controls preload="metadata" />
     </Clip>
   ))
 }
 
-function FileShelf({ items, onRemove }) {
+function FileShelf({ items, onRemove, tempoId }) {
   return items.map((item) => (
     <Clip key={item.id} item={item} onRemove={onRemove}>
-      <a href={item.url} target="_blank" rel="noreferrer" className="ghost">
+      <a href={resolveUploadURL(item, tempoId) || resolveMediaURL(item.url)} target="_blank" rel="noreferrer" className="ghost">
         {item.fileName || item.title || 'Open file'}
       </a>
       {Number(item.sizeBytes) > 0 && (
@@ -167,7 +242,7 @@ function FileShelf({ items, onRemove }) {
   ))
 }
 
-function VideoShelf({ items, onRemove, oneAtATime }) {
+function VideoShelf({ items, onRemove, oneAtATime, tempoId }) {
   const [picked, setPicked] = useState(items[0]?.id)
   if (oneAtATime && items.length > 1) {
     const current = items.find((m) => m.id === picked) || items[0]
@@ -188,24 +263,24 @@ function VideoShelf({ items, onRemove, oneAtATime }) {
           ))}
         </div>
         <div className="media-clip">
-          <Video item={current} />
+          <Video item={current} tempoId={tempoId} />
         </div>
       </>
     )
   }
   return items.map((m) => (
     <Clip key={m.id} item={m} onRemove={onRemove}>
-      <Video item={m} />
+      <Video item={m} tempoId={tempoId} />
     </Clip>
   ))
 }
 
-function Shelf({ kind, items, onRemove, oneAtATime }) {
+function Shelf({ kind, items, onRemove, oneAtATime, tempoId }) {
   if (!items.length) return <p className="sm faint media-empty">No {kind.plural.toLowerCase()} yet.</p>
-  if (kind.id === 'image') return <ImageShelf items={items} onRemove={onRemove} />
-  if (kind.id === 'audio') return <SoundShelf items={items} onRemove={onRemove} />
-  if (kind.id === 'file') return <FileShelf items={items} onRemove={onRemove} />
-  return <VideoShelf items={items} onRemove={onRemove} oneAtATime={oneAtATime} />
+  if (kind.id === 'image') return <ImageShelf items={items} onRemove={onRemove} tempoId={tempoId} />
+  if (kind.id === 'audio') return <SoundShelf items={items} onRemove={onRemove} tempoId={tempoId} />
+  if (kind.id === 'file') return <FileShelf items={items} onRemove={onRemove} tempoId={tempoId} />
+  return <VideoShelf items={items} onRemove={onRemove} oneAtATime={oneAtATime} tempoId={tempoId} />
 }
 
 function AddForm({ kind, onAdd }) {
@@ -279,7 +354,7 @@ export function MediaHints({ items = [] }) {
   )
 }
 
-export default function MediaGallery({ items = [], mode = 'view', onAdd, onRemove }) {
+export default function MediaGallery({ items = [], mode = 'view', onAdd, onRemove, tempoId = '' }) {
   const editing = mode === 'edit'
   const groups = groupsOf(items).filter((g) => editing || g.items.length)
   const [tab, setTab] = useState(() => (groups.find((g) => g.items.length) || groups[0])?.id || 'image')
@@ -307,7 +382,7 @@ export default function MediaGallery({ items = [], mode = 'view', onAdd, onRemov
         </div>
       )}
       {!showTabs && <h3>{current.plural}</h3>}
-      <Shelf kind={current} items={current.items} onRemove={onRemove} oneAtATime={!editing} />
+      <Shelf kind={current} items={current.items} onRemove={onRemove} oneAtATime={!editing} tempoId={tempoId} />
       {editing && <AddForm key={current.id} kind={current} onAdd={onAdd} />}
     </div>
   )
