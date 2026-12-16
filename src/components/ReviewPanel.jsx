@@ -354,7 +354,7 @@ export default function ReviewPanel({ onOpen }) {
       {s.flip && ready && (t.media || []).length > 0 && (
         <div className="card" style={{ marginTop: 12 }}>
           <h2>On this tempo</h2>
-          <MediaGallery key={t.id} items={t.media} />
+          <MediaGallery key={t.id} items={t.media} tempoId={t.id} />
         </div>
       )}
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
-import { apiFetch } from '../api.js'
 import { tempoURL } from '../config.js'
 import { MAX_UPLOAD_BYTES, MEDIA_KINDS, validateUploadFile, youtubeId } from '../lib.js'
 
@@ -27,10 +26,6 @@ function Video({ item, tempoId }) {
     )
   }
   return <video src={url} controls preload="metadata" />
-}
-
-function isProtectedMediaURL(url) {
-  return Boolean(extractProtectedMediaPath(url))
 }
 
 function extractProtectedMediaPath(url) {
@@ -62,41 +57,8 @@ function resolveUploadURL(item, tempoId) {
 }
 
 function SecureImage({ item, alt = '', tempoId = '' }) {
-  const src = String(item?.url || '')
-  const uploadURL = resolveUploadURL(item, tempoId)
-  const [resolved, setResolved] = useState(uploadURL || src)
-
-  useEffect(() => {
-    let active = true
-    let localURL = ''
-
-    const raw = String(src || '')
-    const normalized = uploadURL || resolveMediaURL(raw)
-    const shouldFetch = Boolean(uploadURL || isProtectedMediaURL(raw))
-    if (!raw || raw.startsWith('data:') || !shouldFetch) {
-      setResolved(normalized)
-      return () => {}
-    }
-
-    ;(async () => {
-      try {
-        const res = await apiFetch(normalized)
-        if (!res.ok) throw new Error(`media ${res.status}`)
-        const blob = await res.blob()
-        localURL = URL.createObjectURL(blob)
-        if (active) setResolved(localURL)
-      } catch {
-        if (active) setResolved(normalized)
-      }
-    })()
-
-    return () => {
-      active = false
-      if (localURL) URL.revokeObjectURL(localURL)
-    }
-  }, [src, uploadURL])
-
-  return <img src={resolved} alt={alt} />
+  const src = resolveUploadURL(item, tempoId) || resolveMediaURL(item?.url)
+  return <img src={src} alt={alt} />
 }
 
 function RemoveButton({ item, onRemove }) {
@@ -207,11 +169,12 @@ function ImageShelf({ items, onRemove, tempoId }) {
   )
 }
 
-function Clip({ item, onRemove, children }) {
+function Clip({ item, onRemove, children, typeLabel = '' }) {
   return (
     <div className="media-clip">
       <div className="media-clip-head">
         <span>{item.title || (item.kind === 'audio' ? 'Sound' : 'Video')}</span>
+        {typeLabel && <i className="media-kind">{typeLabel}</i>}
         <RemoveButton item={item} onRemove={onRemove} />
       </div>
       {children}
@@ -221,7 +184,7 @@ function Clip({ item, onRemove, children }) {
 
 function SoundShelf({ items, onRemove, tempoId }) {
   return items.map((m) => (
-    <Clip key={m.id} item={m} onRemove={onRemove}>
+    <Clip key={m.id} item={m} onRemove={onRemove} typeLabel="Audio">
       <audio src={resolveUploadURL(m, tempoId) || resolveMediaURL(m.url)} controls preload="metadata" />
     </Clip>
   ))
@@ -229,12 +192,12 @@ function SoundShelf({ items, onRemove, tempoId }) {
 
 function FileShelf({ items, onRemove, tempoId }) {
   return items.map((item) => (
-    <Clip key={item.id} item={item} onRemove={onRemove}>
-      <a href={resolveUploadURL(item, tempoId) || resolveMediaURL(item.url)} target="_blank" rel="noreferrer" className="ghost">
+    <Clip key={item.id} item={item} onRemove={onRemove} typeLabel="File">
+      <a href={resolveUploadURL(item, tempoId) || resolveMediaURL(item.url)} target="_blank" rel="noreferrer" className="media-file-link">
         {item.fileName || item.title || 'Open file'}
       </a>
       {Number(item.sizeBytes) > 0 && (
-        <div className="xs faint" style={{ marginTop: 6 }}>
+        <div className="xs faint media-file-size">
           {(Number(item.sizeBytes) / 1024).toFixed(1)} KB
         </div>
       )}
