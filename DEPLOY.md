@@ -315,3 +315,16 @@ The API hostname is not routing to the correct backend, or DNS is pointing the A
 - Set the cookie domain to `.mitdo.cloud`.
 - Use `Secure=true`, `HttpOnly=true`, and `SameSite=Lax`.
 - Allow `https://mitdo.cloud` in CORS with credentialed requests enabled.
+
+## 12. Dev environment
+
+`https://dev.mitdo.cloud` has the same setup as production, in the same AWS account (`515048575106`), and calls `https://api-dev.mitdo.cloud`.
+
+| Item | Value |
+| --- | --- |
+| Workflow | `.github/workflows/deploy-dev.yml`, on every push to the `dev` branch |
+| Build | `npm run build:dev`, settings in `.env.dev` |
+| S3 bucket | `dev.mitdo.cloud` (private) |
+| CloudFront | `E2CAQPV79B3XW5`, `d3qgnvbns2vpil.cloudfront.net` |
+| IAM role | `github-actions-mitdo-dev-deploy-role`, only for the GitHub environment `mitdo-cloud-dev` |
+| DNS (Hostinger) | CNAME `dev` to `d3qgnvbns2vpil.cloudfront.net` |

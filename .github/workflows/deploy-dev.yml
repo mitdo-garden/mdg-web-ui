@@ -1,0 +1,76 @@
+# Deploys the dev branch to https://dev.mitdo.cloud. Production is in deploy.yml.
+name: deploy dev S3
+
+on:
+  push:
+    branches: [dev]
+    paths-ignore:
+      - "**/*.md"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev-mitdo-cloud-s3
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ap-southeast-1
+  AWS_ROLE_ARN: arn:aws:iam::515048575106:role/github-actions-mitdo-dev-deploy-role
+  S3_BUCKET: dev.mitdo.cloud
+  CLOUDFRONT_DISTRIBUTION_ID: E2CAQPV79B3XW5
+
+jobs:
+  deploy:
+    name: Build and deploy to S3
+    runs-on: ubuntu-latest
+    environment:
+      name: mitdo-cloud-dev # the AWS role trusts only this environment
+      url: https://dev.mitdo.cloud
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install and build
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build:dev
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: github-actions-web-dev-${{ github.run_id }}
+
+      - name: Upload site to S3
+        run: |
+          set -euo pipefail
+
+          # Remove deleted files, and make HTML entry files revalidate.
+          aws s3 sync dist/ "s3://$S3_BUCKET/" \
+            --delete \
+            --cache-control "public,max-age=0,must-revalidate"
+
+          # Vite's hashed assets are safe to cache permanently.
+          aws s3 cp dist/assets/ "s3://$S3_BUCKET/assets/" \
+            --recursive \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Invalidate CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
+            --paths "/*"
