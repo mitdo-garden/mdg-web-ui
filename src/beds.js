@@ -30,13 +30,14 @@ try {
   }
 } catch { /* start with an empty garden plan */ }
 
-function speciesFor(key) {
+function speciesFor(key, keep = true) {
   if (planted.has(key)) return planted.get(key)
   const uses = (kind) => [...planted.values()].filter((k) => k === kind).length
   const start = hash(key) % SPECIES.length
   const pick = SPECIES
     .map((_, i) => SPECIES[(start + i) % SPECIES.length])
     .reduce((best, kind) => (uses(kind) < uses(best) ? kind : best))
+  if (!keep) return pick
   planted.set(key, pick)
   try {
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(planted)))
@@ -109,7 +110,10 @@ export function groupBeds(tempos = []) {
     .map((bed) => ({ ...bed, due: bed.tempos.filter(isDue).length }))
 }
 
-/** Flower for one tempo. The mixed border and open ground grow a bit of everything. */
-export function flowerOf(bed, tempo) {
-  return bed?.tag ? speciesFor(bed.tag) : SPECIES[hash(tempo.id) % SPECIES.length]
+/**
+ * Flower for one tempo. The mixed border and open ground grow a bit of everything.
+ * Pass `keep` false for a draft, so a tag that is never planted claims no flower.
+ */
+export function flowerOf(bed, tempo, keep = true) {
+  return bed?.tag ? speciesFor(bed.tag, keep) : SPECIES[hash(tempo.id) % SPECIES.length]
 }

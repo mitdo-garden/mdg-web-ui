@@ -1,29 +1,33 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import {
   CHANNELS,
-  LEVELS,
-  MAX_ENTITY_NAME,
   MODES,
   clampEntityName,
   defaultReminder,
-  nameLen,
+  isDue,
   scaleForName,
-  tone,
   validEntityName,
 } from '../lib.js'
 import { useDarkMode } from '../theme.js'
 import { useConfirm } from './ConfirmDialog.jsx'
 import DueBadge from './DueBadge.jsx'
+import GrowthPicker from './GrowthPicker.jsx'
+import NameInput from './NameInput.jsx'
+import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import MarkdownEditor from './MarkdownEditor.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery from './MediaGallery.jsx'
+import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
 import { createAndDispatch } from '../garden.js'
 import { exampleText, patchReminder, postExample, postMedia, putTags, tempoApiEnabled, uploadMedia } from '../tempoApi.js'
 import TagSearchStatus from './TagSearchStatus.jsx'
 import { buildTagChoices, normalizeTag, useTagLookup } from '../tagSuggest.js'
+
+const DRAFT_ID = 'draft'
+const DRAFT_SEED = hash(DRAFT_ID)
 
 function localDueValue(ms = Date.now()) {
   const d = new Date(ms)
@@ -159,7 +163,13 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
 
   const dueMs = Date.parse(dueLocal)
   const previewDue = Number.isFinite(dueMs) ? dueMs : Date.now()
-  const previewTempo = { due: previewDue }
+  const previewTempo = { id: DRAFT_ID, due: previewDue, tags }
+  // The bed it would join, worked out the same way as in the garden.
+  const bed = useMemo(
+    () => groupBeds([...(state.tempos || []), { id: DRAFT_ID, tags }]).find((b) => b.tempos.some((x) => x.id === DRAFT_ID)),
+    [state.tempos, tags],
+  )
+  const kind = flowerOf(bed, previewTempo, false)
 
   const save = async () => {
     if (!validEntityName(name) || busy) return
@@ -272,15 +282,20 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
       }}
     >
       <div
-        className="tempo-peek create-tempo"
+        className="tempo-peek season-popup create-tempo"
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-tempo-title"
         onPointerDown={(e) => e.stopPropagation()}
       >
+        <Garland />
+        <div className="tempo-peek-main">
+        <SeasonBand>
         <div className="tempo-peek-head">
           <div className="tempo-peek-titles">
-            <h2 id="create-tempo-title">{name.trim() || 'Create tempo'}</h2>
+            <h2 id="create-tempo-title" className="popup-title">Plant a tempo</h2>
+            <NameInput ref={nameRef} value={name} onChange={setName} placeholder="Name this tempo" />
+            <p className="popup-meta"><b>{bed.name}</b> {isDue(previewTempo) ? 'Due now' : waterLabel(previewTempo)}</p>
           </div>
           <div className="tempo-peek-actions">
             <button ref={closeRef} type="button" className="ghost" aria-label="Close" onClick={requestClose}>
@@ -302,6 +317,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
             </button>
           ))}
         </div>
+        </SeasonBand>
 
         <div className="tempo-peek-body" data-color-mode={dark ? 'dark' : 'light'}>
             {tab === 'examples' ? (
@@ -319,18 +335,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
             ) : tab === 'review' ? (
               <section className="card">
                 <h2>How confident are you?</h2>
-                <div className="rate">
-                  {LEVELS.map((label, i) => (
-                    <button
-                      key={label}
-                      type="button"
-                      className={confidence === i + 1 ? `tone-${tone(i + 1)}` : ''}
-                      onClick={() => setConfidence(i + 1)}
-                    >
-                      <b>{i + 1}</b>{label}
-                    </button>
-                  ))}
-                </div>
+                <GrowthPicker kind={kind} seed={DRAFT_SEED} value={confidence} onPick={setConfidence} />
                 <div className="row" style={{ marginTop: 12 }}>
                   <span className="sm muted">Due</span>
                   <input type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} aria-label="Due" />
@@ -383,20 +388,6 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
               </section>
             ) : (
               <div className="stack">
-                <section className="card">
-                  <h2>Name</h2>
-                  <input
-                    ref={nameRef}
-                    value={name}
-                    onChange={(e) => setName(clampEntityName(e.target.value))}
-                    maxLength={MAX_ENTITY_NAME}
-                    placeholder="Name this tempo"
-                    aria-label="Tempo name"
-                    style={{ width: '100%', fontSize: 18, fontWeight: 500 }}
-                  />
-                  <div className="xs faint" style={{ marginTop: 4 }}>{nameLen(name)}/{MAX_ENTITY_NAME}</div>
-                </section>
-
                 <section className="card">
                   <h2>Tags</h2>
                   <div className="tag-row" aria-label="Tags">
@@ -473,6 +464,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
             )}
         </div>
         <div className="create-tempo-foot">
+          {readyToCreate && !validEntityName(name) && <span className="sm muted">Give it a name first.</span>}
           <button type="button" className="ghost" onClick={requestClose} disabled={busy}>Cancel</button>
           <button
             type="button"
@@ -480,8 +472,9 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
             onClick={() => (readyToCreate ? save() : showTab(unseen[0]))}
             disabled={busy || (readyToCreate && !validEntityName(name))}
           >
-            {busy ? 'Creating…' : readyToCreate ? 'Create tempo' : 'Next'}
+            {busy ? 'Planting…' : readyToCreate ? 'Plant tempo' : 'Next'}
           </button>
+        </div>
         </div>
       </div>
     </div>,

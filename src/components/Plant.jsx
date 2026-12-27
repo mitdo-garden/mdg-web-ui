@@ -185,7 +185,7 @@ function Stalk({ x = 60, lean = 0, h, kind, c, green, leaves, head, droop }) {
  * One tempo as a plant. `stage` 1–5 is its confidence: sprout, seedling, leafy, bud, bloom.
  * `thirst` 0 fresh, 1 due, 2 overdue. `seed` gives each plant its own lean and height.
  */
-function Plant({ kind = 'daisy', stage = 1, thirst = 0, seed = 0, className = '' }) {
+function Plant({ kind = 'daisy', stage = 1, thirst = 0, seed = 0, className = '', ...place }) {
   const level = Math.min(5, Math.max(1, Math.round(stage) || 1))
   const dry = [0, 0.28, 0.62][thirst] || 0
   const c = LOOK[kind].slice(0, 3).map((hex) => mix(hex, STRAW, dry * 0.8))
@@ -196,7 +196,7 @@ function Plant({ kind = 'daisy', stage = 1, thirst = 0, seed = 0, className = ''
   const base = { kind, c, green, droop }
 
   return (
-    <svg className={`plant ${className}`} viewBox="0 0 120 152" aria-hidden focusable="false">
+    <svg className={`plant ${className}`} viewBox="0 0 120 152" {...place} aria-hidden focusable="false">
       <ellipse cx="60" cy="147" rx={14 + level * 5} ry="4" fill="#2a170b" opacity=".32" />
       <g className="plant-sway">
         {level === 5 && (

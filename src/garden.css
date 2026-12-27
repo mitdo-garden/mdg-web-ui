@@ -1,12 +1,20 @@
 /* ===== Garden and walk ===== */
 :root,[data-theme="light"]{
   --sky-1:#8ecbe6;--sky-2:#e2f3e4;--sun:#ffd65c;--cloud:#fffffff0;--hill-1:#a9cf9a;--hill-2:#82b76f;--hill-3:#5f9a4e;
-  --tree:#3f7a49;--tree-shade:#2f633c;--trunk:#6d4a2c;--frame:#fbfff8;--glass:#cfeaf0;--glass-2:#b4dbe6;--glass-3:#a5cfd9;--door:#87b9c4;--path:#e6d3a5;
+  --tree:#3f7a49;--tree-shade:#2f633c;--trunk:#6d4a2c;--cabin-log:#a87445;--cabin-log-2:#96643a;--cabin-dark:#5b3b24;--cabin-roof:#7a573c;--cabin-trim:#d9b98a;--cabin-door:#4d7d5b;--cabin-pane:#ffe3a1;--cabin-stone:#a29c8f;--path:#e6d3a5;
   --plate:#f9fdf3;--water:#1f6ba8}
 [data-theme="dark"]{
   --sky-1:#101d3b;--sky-2:#2f5160;--sun:#f4ecca;--cloud:#50688866;--hill-1:#2a4d4c;--hill-2:#203f38;--hill-3:#18322a;
-  --tree:#163129;--tree-shade:#0f241f;--trunk:#2c2118;--frame:#8fa69a;--glass:#f0cf7f;--glass-2:#8d8a5f;--glass-3:#d9b566;--door:#a7803c;--path:#5a5440;
+  --tree:#163129;--tree-shade:#0f241f;--trunk:#2c2118;--cabin-log:#5f4634;--cabin-log-2:#553d2d;--cabin-dark:#2c2019;--cabin-roof:#46382f;--cabin-trim:#8a765c;--cabin-door:#386151;--cabin-pane:#ffc860;--cabin-stone:#5d686d;--path:#5a5440;
   --plate:#17302a;--water:#7cc0f2}
+
+/* Seasons: spring is the look above */
+[data-season="summer"]{--sky-1:#74c1e8;--hill-1:#b4d68c;--hill-2:#86bd62;--hill-3:#5fa04b}
+[data-season="autumn"]{--sky-1:#b7d3dc;--sky-2:#f6eedd;--hill-1:#dcc88f;--hill-2:#b3ba78;--hill-3:#7fa562;--tree:#e2503a;--tree-shade:#ad2a2c}
+[data-season="winter"]{--sky-1:#aecbdf;--sky-2:#eef4f8;--hill-1:#dfe9f1;--hill-2:#eaf1f6;--hill-3:#f7fafc;--tree:#5f8a7c;--tree-shade:#456f63;--cabin-roof:#f7fafc;--cabin-door:#a23b37;--path:#c3c6c9}
+[data-theme="dark"][data-season="summer"]{--sky-1:#101d3b;--hill-1:#2a4d3c;--hill-2:#20402c;--hill-3:#183321}
+[data-theme="dark"][data-season="autumn"]{--sky-1:#161c33;--sky-2:#4a4248;--hill-1:#4d4432;--hill-2:#403726;--hill-3:#322a1d;--tree:#6b3f22;--tree-shade:#54301f}
+[data-theme="dark"][data-season="winter"]{--sky-1:#121d38;--sky-2:#40587a;--hill-1:#4c6284;--hill-2:#5a7194;--hill-3:#677ea1;--tree:#24454a;--tree-shade:#1a363b;--cabin-roof:#8198ba;--cabin-door:#7c393d;--path:#4d5668}
 
 /* The scene fills the pane; the toolbar and the title float on it. */
 .garden{display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr);gap:14px;height:max(520px,100dvh);margin:-22px -26px -40px;padding:20px 26px 18px;position:relative}
@@ -36,10 +44,6 @@
   .walk-plant .plant-sway{animation:grow .7s cubic-bezier(.2,.9,.3,1.1)}
 }
 @keyframes grow{from{transform:scale(.55,.2)}to{transform:none}}
-
-.tempo-peek-titles.has-plant{flex-direction:row;align-items:flex-end;gap:12px}
-.tempo-peek-titles .plant{width:52px;height:66px;flex:none}
-.tempo-peek-titles.has-plant h2{min-width:0;overflow-wrap:anywhere}
 
 .walk{position:fixed;inset:0;z-index:9000;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,5fr) minmax(0,6fr);background:var(--paper);color:var(--text);outline:none}
 .walk-view{position:relative;overflow:hidden;background:var(--sky-1)}
@@ -89,12 +93,22 @@
 .g3d-zoom{position:absolute;right:26px;bottom:78px;display:grid;border-radius:var(--radius);overflow:hidden;background:var(--plate)}
 .g3d-zoom button{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:0}
 .g3d-zoom button+button{border-top:1px solid var(--line)}
+.g3d-seasons{position:absolute;left:26px;bottom:78px;display:flex;gap:2px;margin:0;padding:4px;border:0;border-radius:var(--radius);background:var(--plate)}
+.g3d-seasons legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.g3d-seasons label{display:flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:calc(var(--radius) - 3px);color:var(--text);font-size:15px;cursor:pointer}
+.g3d-seasons label:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.g3d-seasons label:has(:checked){background:var(--accent);color:var(--plate)}
+.g3d-seasons label:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.g3d-seasons input{position:absolute;opacity:0;pointer-events:none}
 .g3d-due{display:inline-flex;align-items:center;gap:2px;color:var(--water);font-size:13px;font-weight:600}
 @media (max-width:860px){
   .garden{height:max(620px,92dvh);margin:-16px;padding:16px 16px 12px}
   .g3d-title h1{font-size:22px}
   .g3d-beds{left:16px;right:16px;bottom:12px}
   .g3d-zoom{right:16px;bottom:66px}
+  .g3d-seasons{left:16px;bottom:66px}
+  .g3d-seasons span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .g3d-seasons label{height:40px;padding:0 12px}
 }
 
 .g3d-title h1+p{margin-bottom:0}
@@ -106,3 +120,130 @@
 .g3d-keys button:focus-visible{width:auto;height:auto;padding:10px 14px;clip-path:none;background:var(--plate);outline:3px solid var(--accent)}
 .plant-list section{margin-top:18px}
 .plant-list section button{display:flex;flex-wrap:wrap;gap:4px 12px;width:100%;margin-bottom:6px;text-align:left}
+
+/* ===== Popups wear the season ===== */
+:root{--clump-a:#efa9c0;--clump-b:#7fb85a;--clump-c:#f6c6d5;--soil:#6b4630;--flake:#ee9dbb}
+[data-season="summer"]{--clump-a:#4f9a3a;--clump-b:#77b545;--clump-c:#3d8437;--flake:#e8b21f}
+[data-season="autumn"]{--clump-a:#d9432f;--clump-b:#f0a92b;--clump-c:#b9342b;--flake:#e58a1c}
+[data-season="winter"]{--clump-a:#4c7d6d;--clump-b:#5f9080;--clump-c:#3d6b5e;--flake:#fff}
+[data-theme="dark"]{--soil:#3f2a1d}
+:is(.season-popup,.confirm-dialog,.md-fullscreen){background:var(--paper);color:var(--text);
+  --paper:#fbfef7;--panel:#f1f9e8;--panel2:#e2f2d3;--band:#cdeab4;--text:#1f3a20;--text2:#456043;--text3:#5b7557;--line:#d3e7c3;--line2:#a3c78c;--accent:#2b6828;--accentbg:#dbf0c8}
+[data-season="summer"] :is(.season-popup,.confirm-dialog,.md-fullscreen){--paper:#f8fcf3;--panel:#eaf4df;--panel2:#d5e8c5;--band:#9ccf7e;--text:#142e17;--text2:#304d2f;--text3:#4d6a49;--line:#c4dcb2;--line2:#88b170;--accent:#1c5a26;--accentbg:#cbe6b6}
+[data-season="autumn"] :is(.season-popup,.confirm-dialog,.md-fullscreen){--paper:#fffaf3;--panel:#fff1df;--panel2:#fde3c4;--band:#fbc987;--text:#3b2014;--text2:#694531;--text3:#82593f;--line:#f0d2ad;--line2:#d9a06a;--accent:#a5331d;--accentbg:#fdd9b5}
+[data-season="winter"] :is(.season-popup,.confirm-dialog,.md-fullscreen){--paper:#fafdff;--panel:#eef5fb;--panel2:#deebf5;--band:#c9dff0;--text:#15293b;--text2:#43607a;--text3:#587389;--line:#cddfec;--line2:#96b7d0;--accent:#1d5c89;--accentbg:#d2e6f5}
+[data-theme="dark"] :is(.season-popup,.confirm-dialog,.md-fullscreen){--paper:#1a3023;--panel:#223c2c;--panel2:#2d4c38;--band:#376143;--text:#f0f7e8;--text2:#bfd3b8;--text3:#9cb596;--line:#365540;--line2:#5d8260;--accent:#bfe896;--accentbg:#385a32}
+[data-theme="dark"][data-season="summer"] :is(.season-popup,.confirm-dialog,.md-fullscreen){--paper:#12281a;--panel:#193322;--panel2:#23432d;--band:#22502c;--text:#f0f6e4;--text2:#b7ccab;--text3:#93ab88;--line:#2b4a34;--line2:#4d7350;--accent:#9fd873;--accentbg:#2f5429}
+[data-theme="dark"][data-season="autumn"] :is(.season-popup,.confirm-dialog,.md-fullscreen){--paper:#2b1c16;--panel:#38251c;--panel2:#4a3123;--band:#633319;--text:#faefe3;--text2:#d8bca5;--text3:#b99a82;--line:#573b2b;--line2:#8a5e41;--accent:#ffb25a;--accentbg:#5e3a1f}
+[data-theme="dark"][data-season="winter"] :is(.season-popup,.confirm-dialog,.md-fullscreen){--paper:#142238;--panel:#1b2e49;--panel2:#263e5e;--band:#2a4a70;--text:#ecf4fb;--text2:#b3c9dd;--text3:#8faac2;--line:#31496a;--line2:#547499;--accent:#a3d3f7;--accentbg:#2c4a6c}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tempo-peek.season-popup{position:relative;overflow:visible;width:min(800px,100%);height:min(86vh,760px);max-height:none;border:0;border-radius:18px;box-shadow:0 18px 50px rgba(16,24,20,.36)}
+.tempo-peek-main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;border-radius:inherit;overflow:hidden}
+.garland{position:absolute;z-index:-1;bottom:calc(100% - 20px);width:220px;height:70px;overflow:visible;pointer-events:none}
+.garland-left{left:10px}.garland-right{right:10px}
+.garland .clump-a{fill:var(--clump-a)}.garland .clump-b{fill:var(--clump-b)}.garland .clump-c{fill:var(--clump-c)}
+.garland .lit{fill:#fff;opacity:.2}.garland .shade{fill:#1d1020;opacity:.13}
+[data-theme="dark"] .garland{filter:brightness(.68)}
+.season-band{position:relative;flex-shrink:0;background:var(--band)}
+.season-band>*{position:relative}
+.season-band>.season-air{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size}
+.season-air i{position:absolute;top:-14px;width:10px;height:10px;opacity:.75;background:var(--flake);border-radius:80% 10% 70% 30%;animation:fall linear infinite}
+[data-season="summer"] .season-air i{width:6px;height:6px;border-radius:50%}
+[data-season="autumn"] .season-air i{width:14px;height:8px;border-radius:90% 5% 90% 5%}
+[data-season="autumn"] .season-air i:nth-child(3n){background:#cf3d2b}
+[data-season="winter"] .season-air i{width:7px;height:7px;border-radius:50%}
+[data-theme="dark"] .season-air i{opacity:.45}
+@keyframes fall{to{transform:translate(28px,calc(100cqh + 20px)) rotate(400deg)}}
+@media (prefers-reduced-motion:no-preference){.popup-plant .plant-sway{animation:grow .6s cubic-bezier(.2,.9,.3,1.1)}}
+@media (prefers-reduced-motion:reduce){.season-air,.burst{display:none}}
+.popup-plant{width:60px;height:76px;flex:none;align-self:flex-end}
+.popup-meta{margin:0;color:var(--text2);font-size:15px}
+.popup-meta b{margin-right:6px;color:var(--text);font-weight:600}
+.season-popup .tempo-peek-titles{gap:2px}
+
+.season-popup .tempo-peek-head{padding:20px 20px 6px 28px;border:0}
+.tempo-peek-titles h2{margin:0;font-size:26px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.tempo-peek-titles h2.popup-title{font-size:18px;color:var(--text2)}
+.review-count{margin-left:6px;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.name-input>div{display:grid;margin-left:-10px}
+.name-input>div::after,.name-input textarea{grid-area:1/1;min-width:0;padding:4px 10px;border:1px solid transparent;border-radius:var(--radius);font:500 28px/1.25 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere}
+.name-input>div::after{content:attr(data-value) " ";visibility:hidden}
+.name-input textarea{width:100%;height:100%;resize:none;overflow:hidden;background:transparent}
+.name-input textarea:hover{border-color:var(--line2)}
+.create-tempo .name-input textarea{border-color:var(--line2);background:var(--panel)}
+.create-tempo .name-input>div{margin:4px 0 0}
+.season-popup :is(input,textarea,select):focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.season-popup :is(button,[role=button]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.season-popup .w-md-editor :is(textarea):focus-visible{outline:none}
+.season-popup .tabs{margin:4px 0 0;padding:0 16px;flex-shrink:0}
+.season-popup .tabs button{border-bottom-width:3px}
+.season-popup .tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
+.season-popup .tempo-peek-body{padding:20px 28px 28px}
+.season-popup .card{background:transparent;border:0;border-radius:0;padding:0}
+.season-popup .stack{gap:26px}
+.season-popup .tag-row{margin:0}
+.season-popup .tag-row span{font-size:14px;padding:3px 11px}
+.season-popup .tag-add input{font-size:14px;padding:3px 11px;width:140px}
+.season-popup .tempo-content{margin:0}
+.season-popup .wmde-markdown{font-family:var(--serif)}
+.season-popup .wmde-markdown table tr{background:transparent;border-color:var(--line2)}
+.season-popup .wmde-markdown table :is(th,td){border-color:var(--line2)}
+.season-popup .w-md-editor-toolbar li.active>button{color:var(--accent);background:var(--accentbg)}
+.season-popup .w-md-editor{--color-accent-fg:var(--accent);--color-prettylights-syntax-entity:var(--accent);--color-prettylights-syntax-constant:var(--accent);--color-prettylights-syntax-keyword:var(--accent);--color-prettylights-syntax-string:var(--text2)}
+.create-tempo-foot,.review-foot{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:14px 28px 18px;border-top:1px solid var(--line);flex-shrink:0}
+.season-popup .primary{background:var(--accent);border-color:var(--accent);color:var(--paper);padding:9px 18px;font-weight:600}
+.season-popup .primary:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 86%,var(--text))}
+
+.rate{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rate button{flex-direction:column;justify-content:flex-end;gap:2px;padding:6px 4px 8px;font-size:14px;line-height:1.25;background:var(--panel)}
+.rate button:hover:not(:disabled){border-color:var(--accent);background:var(--accentbg)}
+.rate button.on{border-width:2px;border-color:var(--accent);background:var(--accentbg);color:var(--text)}
+.rate .plant{width:56px;height:70px}
+
+.review-foot{flex-direction:column;align-items:stretch;gap:8px;text-align:center}
+.review-foot p{margin:0}
+@media (hover:none){.keys{display:none}}
+.review-foot .primary{justify-content:center;align-self:center;min-width:200px}
+.review-trail{display:flex;gap:2px;margin:4px 28px 0;padding-bottom:0;border-bottom:7px solid var(--soil);border-radius:0 0 6px 6px;flex-shrink:0}
+.review-trail span{flex:0 1 60px;min-width:0;height:62px;padding:2px 2px 0;border-radius:6px 6px 0 0}
+.review-trail span.on{background:var(--accentbg)}
+.review-trail .plant{width:100%;height:100%}
+.flash{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:220px;padding:20px 0;border-radius:var(--radius);text-align:center;cursor:pointer}
+.flash h1{font-size:clamp(26px,3.4vw,38px);line-height:1.15;letter-spacing:-.4px;text-wrap:balance;overflow-wrap:anywhere}
+.flash p{margin:0}
+.flash-title{display:flex;flex-direction:column;align-items:center;gap:8px}
+.flash-title .popup-plant{width:104px;height:132px;align-self:auto}
+.is-back .flash-title{flex-direction:row;align-items:flex-end;gap:14px}
+.is-back .flash-title .popup-plant{width:60px;height:76px}
+.flash.is-back{align-items:stretch;justify-content:flex-start;min-height:0;padding:0 0 20px;text-align:left}
+.flash.is-back h1{font-size:28px}
+.review-examples,.review-media-card{margin:12px 0 18px}
+@media (prefers-reduced-motion:no-preference){.flash{animation:turn .3s ease-out}}
+@keyframes turn{from{transform:perspective(900px) rotateY(-24deg);opacity:.3}to{transform:none;opacity:1}}
+.review-done{position:relative}
+.review-done h1{font-size:32px}
+.review-done .trow .plant{width:34px;height:43px;flex:none}
+.review-done .trow-name{flex:1;min-width:0;overflow-wrap:anywhere}
+
+@media (max-width:860px){
+  .tempo-peek.season-popup{height:92dvh;border-radius:16px 16px 0 0}
+  .garland{width:150px;height:48px;bottom:calc(100% - 14px)}
+  .popup-plant{width:46px;height:58px}
+  .season-popup .tempo-peek-head{padding:12px 10px 4px 18px}
+  .name-input>div::after,.name-input textarea{font-size:23px}
+  .season-popup .tabs{padding:0 8px}
+  .season-popup .tempo-peek-body{padding:16px 18px 20px}
+  .create-tempo-foot,.review-foot{padding:10px 18px 14px}
+  .review-trail{margin:0 18px}
+  .review-trail span{height:50px}
+  .rate{gap:5px}
+  .rate button{font-size:12.5px;padding:4px 1px 6px}
+  .rate .plant{width:40px;height:50px}
+  .flash{min-height:150px}
+}
+@media (max-height:680px){
+  .tempo-peek.season-popup{height:94dvh}
+  .review-trail{display:none}
+  .rate .plant{width:36px;height:45px}
+  .review-foot{padding-block:8px 10px;gap:4px}
+}

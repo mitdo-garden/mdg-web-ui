@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { Droplet, Maximize, Minus, Plus } from 'lucide-react'
+import { Droplet, Flower2, Leaf, Maximize, Minus, Plus, Snowflake, Sun } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { flowerOf, thirstOf, waterLabel } from '../beds.js'
 import { createGarden } from '../garden3d.js'
+import { SEASONS, setSeason, useSeason } from '../seasons.js'
 import { useDarkMode } from '../theme.js'
 import PlantList from './PlantList.jsx'
+
+const SEASON_ICONS = { spring: Flower2, summer: Sun, autumn: Leaf, winter: Snowflake }
 
 const stageOf = (t) => Math.min(5, Math.max(1, Math.round(t.confidence) || 1))
 
 /** The garden to orbit. Clicking a plant opens its tempo; clicking a sign moves to that bed. */
 export default function Garden3D({ beds, onOpen, emptyText = '', paused = false }) {
   const { dark } = useDarkMode()
+  const season = useSeason()
   const location = useLocation()
   const hostRef = useRef(null)
   const gardenRef = useRef(null)
@@ -41,7 +45,7 @@ export default function Garden3D({ beds, onOpen, emptyText = '', paused = false 
     }
   }, [])
 
-  useEffect(() => { gardenRef.current?.update(JSON.parse(drawn), dark) }, [drawn, dark])
+  useEffect(() => { gardenRef.current?.update(JSON.parse(drawn), dark, season) }, [drawn, dark, season])
 
   // Nothing to animate behind a popup.
   const covered = paused || location.pathname.startsWith('/tempos/') || location.pathname.startsWith('/review')
@@ -70,6 +74,18 @@ export default function Garden3D({ beds, onOpen, emptyText = '', paused = false 
           </li>
         )))}
       </ul>
+      <fieldset className="g3d-seasons">
+        <legend>Season</legend>
+        {SEASONS.map((name) => {
+          const Icon = SEASON_ICONS[name]
+          return (
+            <label key={name} title={name[0].toUpperCase() + name.slice(1)}>
+              <input type="radio" name="garden-season" value={name} checked={season === name} onChange={() => setSeason(name)} />
+              <Icon size={17} aria-hidden /> <span>{name[0].toUpperCase() + name.slice(1)}</span>
+            </label>
+          )
+        })}
+      </fieldset>
       <div className="g3d-zoom" role="group" aria-label="Zoom">
         <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => gardenRef.current?.zoom(0.6)}><Plus size={18} aria-hidden /></button>
         <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => gardenRef.current?.zoom(1.6)}><Minus size={18} aria-hidden /></button>

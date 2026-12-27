@@ -33,6 +33,8 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** �
 - A plant shows real data: growth stage is confidence, drooping is due, straw colour is overdue by more than a day. The flower kind only marks the topic. The garden is 3D only. Clicking a plant opens its detail popup directly, with no card in between. Positions are computed, never saved. Picking is done in screen pixels (`under` in `src/garden3d.js`), and labels too small to read are hidden until the plant is pointed at.
 - Add a tempo by name. Delete sits in the detail popup. Opening a tempo navigates to `/tempos/:id` and shows the detail popup over the current screen. Tabs are `/examples`, `/review`, and `/reminder` on that same popup. Do not place tempos by clicking a canvas.
 - Tags are lowercase tokens on tempos. The list filter searches tags with `GET /tags` as you type and shows each full name. The tag field on a tempo searches existing tags the same way and can add a new one. Replacing tags with `[]` must stick.
+- The create, detail and review popups share one frame (`.tempo-peek.season-popup`), coloured by season in `src/garden.css`. No landscape picture inside a popup.
+- Production uses hash URLs (`/#/review`), so never read `window.location.pathname` to find the screen.
 - Confidence is the growth stage, the meter color and the 1–5 control. Do not add a sentence that restates it.
 - Dark mode is the sidebar switch (`theme`: `light` | `dark` | `system`). Persist it. `system` follows the device until the user flips the switch.
 - Filters sit in one bar above the list. Review opens on `/review` over that list.
@@ -59,7 +61,16 @@ src/garden.css        garden and walk styles
 src/components/TempoMap.jsx    toolbar, 3D garden, create and walk
 src/components/Plant.jsx       SVG plant for the popup and the walk; colors shared with 3D
 src/components/GardenScene.jsx landscape behind the walk
+src/components/SeasonFrame.jsx season trim and coloured top band of the create, detail and review popups
+src/components/GrowthPicker.jsx confidence 1–5 as growth stages
+src/components/NameInput.jsx   tempo name as the popup title, edited in place
 src/garden3d.js       three.js scene; layout, plants, camera, picking
+src/landscape3d.js    ground, woodland and undergrowth around the beds; trees in front of the camera shrink away
+src/cabin3d.js        log cabin at the back
+src/life3d.js         wind, smoke, petals, butterflies, birds, clouds, rabbits; still when reduced motion is on
+src/looks3d.js        colours by day, night and season
+src/seasons.js        chosen season (spring, summer, autumn, winter), kept in localStorage only; style, never data
+src/shapes3d.js       small coloured shapes shared by these files
 src/components/Garden3D.jsx    garden canvas, bed buttons, keyboard list; lazy-loaded so three.js stays out of the main bundle
 src/components/PlantList.jsx   plain list, only when 3D cannot start
 src/components/GardenWalk.jsx  full-screen walk for presenting tempos

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { X } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { selectMapNodes } from '../selectors.js'
 import { paths, screenPath, readMapSearch, mapSearch } from '../paths.js'
@@ -151,28 +150,13 @@ export default function MapView({ onOpen }) {
           onPointerDown={(e) => { if (e.target === e.currentTarget) closeReview() }}
         >
           <div
-            className="tempo-peek tempo-detail"
+            className="tempo-peek season-popup tempo-detail review"
             role="dialog"
             aria-modal="true"
             aria-labelledby="review-title"
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <div className="tempo-peek-head">
-              <div className="tempo-peek-titles">
-                <h2 id="review-title">Review</h2>
-                <p className="sm muted" style={{ margin: 0 }}>
-                  {selectedTagCount
-                    ? `${selectedTagCount} ${selectedTagCount === 1 ? 'tempo is' : 'tempos are'} in this review queue. Say each one in your own words.`
-                    : 'Nothing matches this tag. Choose another tag or clear the filter.'}
-                </p>
-              </div>
-              <button type="button" className="ghost" aria-label="Close" onClick={closeReview}>
-                <X size={16} aria-hidden />
-              </button>
-            </div>
-            <div className="tempo-peek-body">
-              <ReviewPanel onOpen={onOpen} />
-            </div>
+            <ReviewPanel onOpen={onOpen} onClose={closeReview} />
           </div>
         </div>
       )}

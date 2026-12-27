@@ -1,3 +1,27 @@
+// Sets the season's colours on the page before the first landscape is drawn.
+import '../seasons.js'
+
+/** Log cabin standing on 0,0. */
+function Cabin() {
+  return (
+    <>
+      <path d="M22 -58V-94H37V-46Z" fill="var(--cabin-stone)" />
+      <path d="M-44 0V-46L0 -86L44 -46V0Z" fill="var(--cabin-dark)" />
+      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x="-48" y={-10 - i * 9.2} width="96" height="8.200" rx="4.100" fill={i % 2 ? 'var(--cabin-log-2)' : 'var(--cabin-log)'} />)}
+      {[0, 1, 2, 3].map((i) => <rect key={i} x={-37 + i * 10} y={-56 - i * 9.2} width={74 - i * 20} height="8.200" rx="4.100" fill={i % 2 ? 'var(--cabin-log)' : 'var(--cabin-log-2)'} />)}
+      <path d="M0 -94L58 -41L52 -34L0 -81L-52 -34L-58 -41Z" fill="var(--cabin-roof)" />
+      <path d="M-9 0V-30H9V0Z" fill="var(--cabin-door)" />
+      {[-28, 28].map((x) => (
+        <g key={x}>
+          <rect x={x - 9} y="-34" width="18" height="16" fill="var(--cabin-pane)" stroke="var(--cabin-trim)" strokeWidth="2.400" />
+          <path d={`M${x} -34V-18M${x - 9} -26H${x + 9}`} stroke="var(--cabin-trim)" strokeWidth="1.400" />
+        </g>
+      ))}
+      <circle cy="-61" r="6" fill="var(--cabin-pane)" stroke="var(--cabin-trim)" strokeWidth="2.200" />
+    </>
+  )
+}
+
 /** Landscape behind the walk. Colours come from garden.css, so it turns to night in dark mode. */
 export default function GardenScene({ className = '' }) {
   return (
@@ -27,14 +51,7 @@ export default function GardenScene({ className = '' }) {
           <path d="M0 -82C20 -60 23 -20 0 -16C9 -34 9 -60 0 -82Z" fill="var(--tree-shade)" />
         </g>
       ))}
-      {/* Glasshouse */}
-      <g transform="translate(952 226)" stroke="var(--frame)" strokeWidth="2.500" strokeLinejoin="round">
-        <path d="M-58 0V-44L-22 -74L16 -44V0Z" fill="var(--glass)" />
-        <path d="M-22 -74L38 -74L74 -44L16 -44Z" fill="var(--glass-2)" />
-        <path d="M16 0V-44H74V0Z" fill="var(--glass-3)" />
-        <path d="M-40 0V-59M-4 0V-60M-58 -44H16M35 0V-44L-2 -74M54 0V-44L18 -74M16 -22H74" fill="none" strokeWidth="1.600" />
-        <path d="M-31 0V-28H-13V0Z" fill="var(--door)" />
-      </g>
+      <g transform="translate(948 230)"><Cabin /></g>
       <path d="M0 254C220 226 420 262 640 244S1000 232 1200 252V300H0Z" fill="var(--hill-3)" />
       <path d="M928 300C930 274 946 258 930 228L936 228C962 256 962 274 984 300Z" fill="var(--path)" />
     </svg>

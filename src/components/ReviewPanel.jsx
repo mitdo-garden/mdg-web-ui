@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, X } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
 import { isDue, tone, LEVELS } from '../lib.js'
 import { useDarkMode } from '../theme.js'
 import { paths, readMapSearch } from '../paths.js'
+import { flowerOf, groupBeds, hash, thirstOf, waterLabel } from '../beds.js'
 import Burst from './Burst.jsx'
+import GrowthPicker from './GrowthPicker.jsx'
+import Plant from './Plant.jsx'
+import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery, { MediaHints } from './MediaGallery.jsx'
 import {
@@ -59,8 +63,12 @@ function buildApiSession(review, preferId) {
   }
 }
 
-// Inline review queue for tempos.
-export default function ReviewPanel({ onOpen }) {
+const TRAIL = 12
+const GROWING = 700
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Review queue: fills the review popup.
+export default function ReviewPanel({ onOpen, onClose }) {
   const { state, dispatch } = useStore()
   const { dark } = useDarkMode()
   const navigate = useNavigate()
@@ -81,6 +89,8 @@ export default function ReviewPanel({ onOpen }) {
   const [burst, setBurst] = useState(0)
   const [example, setExample] = useState('')
   const [busy, setBusy] = useState(false)
+  const bodyRef = useRef(null)
+  const beds = useMemo(() => groupBeds(state.tempos), [state.tempos])
 
   const loadSession = useCallback(async () => {
     const preferId = routeIdRef.current
@@ -167,6 +177,7 @@ export default function ReviewPanel({ onOpen }) {
   }, [loading, done, currentId, navigate])
 
   useEffect(() => { setExample('') }, [currentId])
+  useEffect(() => { bodyRef.current?.scrollTo(0, 0) }, [currentId, s.flip])
 
   const rate = async (n) => {
     if (!t || busy || detailLoading) return
@@ -184,13 +195,15 @@ export default function ReviewPanel({ onOpen }) {
         ? { confidence: schedule.confidence, ease: schedule.ease, interval: schedule.interval, due: schedule.due }
         : undefined,
     })
-    setS((p) => ({ ...p, i: p.i + 1, flip: false, results: [...p.results, { id: t.id, n }] }))
     if (n >= 4) setBurst((b) => b + 1)
+    // Let the plant be seen growing before the next one comes.
+    if (!still()) await new Promise((resolve) => { setTimeout(resolve, GROWING) })
+    setS((p) => ({ ...p, i: p.i + 1, flip: false, results: [...p.results, { id: t.id, n }] }))
     setBusy(false)
   }
 
   const flip = () => {
-    if (detailLoading) return
+    if (detailLoading || busy) return
     setS((p) => ({ ...p, flip: !p.flip }))
   }
 
@@ -216,6 +229,8 @@ export default function ReviewPanel({ onOpen }) {
 
   useEffect(() => {
     const onKey = (e) => {
+      // A tempo opened from here covers the review, so its keys are not for us.
+      if (document.querySelector('body > .tempo-peek-backdrop')) return
       if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return
       if (e.code === 'Space') { e.preventDefault(); flip() }
       else if (s.flip && !done && !busy && !detailLoading && /^[1-5]$/.test(e.key)) rate(Number(e.key))
@@ -224,158 +239,185 @@ export default function ReviewPanel({ onOpen }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (loading) {
-    return (
-      <div className="review">
-        <div className="card" style={{ textAlign: 'center', padding: 32 }}>
-          <p className="muted">Loading review…</p>
+  const flower = (x) => flowerOf(beds.find((b) => b.tempos.some((y) => y.id === x.id)), x)
+  const find = (id) => state.tempos.find((x) => x.id === id) || s.items?.[id]
+  const shell = (title, { actions = null, trail = null, body, foot = null }) => (
+    <>
+      <Garland />
+      <div className="tempo-peek-main">
+        <SeasonBand>
+        <div className="tempo-peek-head">
+          <div className="tempo-peek-titles"><h2 id="review-title" className="popup-title">{title}</h2></div>
+          <div className="tempo-peek-actions">
+            {actions}
+            <button type="button" className="ghost" aria-label="Close" onClick={onClose}><X size={16} aria-hidden /></button>
+          </div>
         </div>
+        {trail}
+        </SeasonBand>
+        <div className="tempo-peek-body" ref={bodyRef}>{body}</div>
+        {foot && <div className="review-foot">{foot}</div>}
       </div>
-    )
-  }
+    </>
+  )
+
+  if (loading) return shell('Review', { body: <p className="muted" role="status">Loading review…</p> })
 
   if (done) {
     const good = s.results.filter((r) => r.n >= 4).length
-    return (
-      <div className="review">
-        <div className="card" style={{ textAlign: 'center', padding: 32, position: 'relative' }}>
-          <Burst k={burst} />
-          <h1>All done!</h1>
-          <p className="muted">
-            {s.results.length === 0
-              ? 'Nothing due right now. Add tempos or wait for the next review window.'
-              : `You reviewed ${s.results.length} tempos, ${good} stuck firmly. Your brain just hit the gym.`}
-          </p>
-          <div style={{ textAlign: 'left', margin: '16px 0' }}>
+    const n = s.results.length
+    return shell(
+      'Review',
+      {
+        body: (
+          <div className="review-done">
+            <Burst k={burst} />
+            <h1>{n ? 'All watered' : 'Nothing to review here'}</h1>
+            <p className="muted">
+              {n
+                ? `You reviewed ${n} ${n === 1 ? 'tempo' : 'tempos'}. ${good} stuck firmly.`
+                : 'Plant a tempo, or clear the tag filter.'}
+            </p>
             {s.results.map((r, k) => {
-              const x = state.tempos.find((y) => y.id === r.id) || s.items?.[r.id]
+              const x = find(r.id)
               return (
                 <div className="trow" key={k}>
-                  <span style={{ flex: 1 }}>{x?.name || r.id}</span>
+                  {x && <Plant kind={flower(x)} stage={r.n} seed={hash(r.id)} />}
+                  <span className="trow-name">{x?.name || r.id}</span>
                   <span className={`pill tone-${tone(r.n)}`}>{LEVELS[r.n - 1]}</span>
-                  <button className="ghost xs" onClick={() => onOpen(r.id)}>Open</button>
+                  <button type="button" className="ghost sm" onClick={() => onOpen(r.id)}>Open</button>
                 </div>
               )
             })}
           </div>
-          <button className="primary" onClick={() => loadSession()}>Review again</button>
-        </div>
-      </div>
+        ),
+        foot: n > 0 && <button type="button" className="primary" onClick={() => loadSession()}>Review again</button>,
+      },
     )
   }
 
-  if (!t) {
-    return (
-      <div className="review">
-        <div className="card" style={{ textAlign: 'center', padding: 32 }}>
-          <p className="muted">Couldn’t load this tempo.</p>
-        </div>
-      </div>
-    )
-  }
+  if (!t) return shell('Review', { body: <p className="muted">Couldn’t load this tempo.</p> })
 
   const examples = (t.examples || []).slice(-3)
   const tags = t.tags || queueItem?.tags || []
   const ready = detailReady && !detailLoading
+  const bed = beds.find((b) => b.tempos.some((x) => x.id === t.id))
+  const kind = flowerOf(bed, t)
+  const seed = hash(t.id)
+  const heading = (
+    <div className="flash-title">
+      <Plant key={`${t.confidence}${thirstOf(t)}`} className="popup-plant" kind={kind} stage={t.confidence} thirst={thirstOf(t)} seed={seed} />
+      <div>
+        <h1>{t.name}</h1>
+        <p className="popup-meta">{bed && <b>{bed.name}</b>} {waterLabel(t)}</p>
+      </div>
+    </div>
+  )
+  // A long queue shows the part around the current plant.
+  const from = Math.max(0, Math.min(s.i - 4, s.queue.length - TRAIL))
+  const tagRow = tags.length > 0 && (
+    <div className="tag-row review-tags" aria-label="Tags" onClick={(e) => e.stopPropagation()}>
+      {tags.map((tag) => <span key={tag}>{tag}</span>)}
+    </div>
+  )
 
-  return (
-    <div className="review">
-      <div className="head">
-        <b style={{ fontWeight: 500 }}>{s.i + 1} / {s.queue.length}</b>
-        <div className="sp" />
-        <button
-          type="button"
-          className="ghost"
-          onClick={() => onOpen(t.id)}
-          title="Open tempo to edit content, tags, or media"
-        >
+  return shell(
+    <>Review <span className="review-count">{s.i + 1} of {s.queue.length}</span></>,
+    {
+      actions: (
+        <button type="button" className="ghost" onClick={() => onOpen(t.id)} title="Open tempo to edit content, tags, or media">
           Open tempo <ArrowUpRight size={14} aria-hidden />
         </button>
-      </div>
-      <div className="bar"><i style={{ width: `${(s.i / s.queue.length) * 100}%` }} /></div>
-
-      <div
-        className={`card flash ${s.flip ? 'is-back' : ''}`}
-        key={t.id + String(s.flip)}
-        onClick={ready ? flip : undefined}
-        role="button"
-        tabIndex={0}
-        aria-label="Flip tempo"
-        aria-busy={detailLoading || undefined}
-        onKeyDown={(e) => e.key === 'Enter' && ready && flip()}
-      >
-        <Burst k={burst} />
-        {!s.flip ? (
-          <>
-            <div className="xs muted">Write an example in your own words, then flip the tempo</div>
-            <h1>{t.name}</h1>
-            {tags.length > 0 && (
-              <div className="tag-row review-tags" aria-label="Tags" onClick={(e) => e.stopPropagation()}>
-                {tags.map((tag) => <span key={tag}>{tag}</span>)}
-              </div>
-            )}
-            {ready ? <MediaHints items={t.media} /> : <p className="xs muted" style={{ marginTop: 10 }}>Loading card…</p>}
-            <div className="xs faint">{ready ? 'Click the tempo or press Space to flip' : 'Fetching content…'}</div>
-          </>
-        ) : (
-          <>
-            <div className="row" style={{ width: '100%', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-              <div className="xs muted">Content</div>
-              <div className="sp" />
-              {tags.length > 0 && (
-                <div className="tag-row review-tags" aria-label="Tags" onClick={(e) => e.stopPropagation()}>
-                  {tags.map((tag) => <span key={tag}>{tag}</span>)}
-                </div>
-              )}
-            </div>
-            {!ready ? (
-              <p className="muted">Loading content…</p>
+      ),
+      trail: (
+        <div className="review-trail" aria-hidden>
+          {s.queue.slice(from, from + TRAIL).map((id, k) => {
+            const x = find(id)
+            const at = from + k
+            return (
+              <span key={id} className={at === s.i ? 'on' : at < s.i ? 'past' : ''}>
+                {x && <Plant kind={flower(x)} stage={x.confidence} thirst={at < s.i ? 0 : thirstOf(x)} seed={hash(id)} preserveAspectRatio="xMidYMax meet" />}
+              </span>
+            )
+          })}
+        </div>
+      ),
+      body: (
+        <>
+          <div
+            className={`flash ${s.flip ? 'is-back' : ''}`}
+            key={t.id + String(s.flip)}
+            onClick={ready ? flip : undefined}
+            role="button"
+            tabIndex={0}
+            aria-label="Flip tempo"
+            aria-busy={detailLoading || undefined}
+            onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && ready && flip()}
+          >
+            <Burst k={burst} />
+            {!s.flip ? (
+              <>
+                {heading}
+                {tagRow}
+                {ready ? <MediaHints items={t.media} /> : <p className="sm muted">Loading card…</p>}
+                <p className="muted">Say it in your own words, then turn it over.</p>
+              </>
             ) : (
               <>
-                <div className="review-md" data-color-mode={dark ? 'dark' : 'light'}>
-                  {t.content?.trim() ? (
-                    <MarkdownPreview source={t.content} />
-                  ) : (
-                    <p className="muted">No content yet.</p>
-                  )}
-                </div>
-                {examples.length > 0 && (
-                  <section className="review-examples" aria-label="Examples">
-                    <div className="review-examples-label">Examples</div>
-                    <ExampleList examples={examples} readOnly />
-                  </section>
+                {heading}
+                {tagRow}
+                {!ready ? (
+                  <p className="muted">Loading content…</p>
+                ) : (
+                  <>
+                    <div className="review-md" data-color-mode={dark ? 'dark' : 'light'}>
+                      {t.content?.trim() ? (
+                        <MarkdownPreview source={t.content} />
+                      ) : (
+                        <p className="muted">No content yet.</p>
+                      )}
+                    </div>
+                    {examples.length > 0 && (
+                      <section className="review-examples" aria-label="Examples">
+                        <h2>Examples</h2>
+                        <ExampleList examples={examples} readOnly />
+                      </section>
+                    )}
+                  </>
                 )}
               </>
             )}
-          </>
-        )}
-      </div>
+          </div>
 
-      {s.flip && ready && (t.media || []).length > 0 && (
-        <div className="card review-media-card" style={{ marginTop: 10 }}>
-          <h2>On this tempo</h2>
-          <MediaGallery key={t.id} items={t.media} tempoId={t.id} />
-        </div>
-      )}
+          {s.flip && ready && (t.media || []).length > 0 && (
+            <section className="review-media-card">
+              <h2>On this tempo</h2>
+              <MediaGallery key={t.id} items={t.media} tempoId={t.id} />
+            </section>
+          )}
 
-      <div style={{ marginTop: 12 }}>
-        <ExampleList
-          examples={[]}
-          addValue={example}
-          onAddChange={setExample}
-          onAdd={addExample}
-          addPlaceholder="Write an example in your own words"
-          addLabel="Add example"
-          adding={busy || !ready}
-        />
-      </div>
-
-      <div className="rate" style={{ marginTop: 14, opacity: s.flip && ready ? 1 : 0.4 }}>
-        {LEVELS.map((l, k) => (
-          <button key={l} disabled={!s.flip || busy || !ready} onClick={() => rate(k + 1)}><b>{k + 1}</b>{l}</button>
-        ))}
-      </div>
-      <div className="xs faint" style={{ textAlign: 'center', marginTop: 8 }}>Space flips the card. Then press 1–5.</div>
-    </div>
+          <ExampleList
+            examples={[]}
+            addValue={example}
+            onAddChange={setExample}
+            onAdd={addExample}
+            addPlaceholder="Write an example in your own words"
+            addLabel="Add example"
+            adding={busy || !ready}
+          />
+        </>
+      ),
+      foot: s.flip ? (
+        <>
+          <GrowthPicker kind={kind} seed={seed} disabled={busy || !ready} onPick={rate} />
+          <p className="sm muted">How well did you know it? <span className="keys">Press 1–5, or Space to turn back.</span></p>
+        </>
+      ) : (
+        <>
+          <button type="button" className="primary" onClick={flip} disabled={!ready || busy}>Turn it over</button>
+          <p className="sm muted keys">Or press Space.</p>
+        </>
+      ),
+    },
   )
 }

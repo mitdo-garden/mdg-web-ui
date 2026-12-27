@@ -7,6 +7,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LOOK, STRAW, mix } from './components/Plant.jsx'
 import { hash } from './beds.js'
+import { CHIMNEY, LANTERN, cabinParts, seasonParts } from './cabin3d.js'
+import { groundGeometry, landFor, undergrowth, woodland } from './landscape3d.js'
+import { createLife, windy } from './life3d.js'
+import { lookFor } from './looks3d.js'
+import { ball, blade, fern, grassTuft, paint, rand, shrub, stone } from './shapes3d.js'
 
 const GAP = 1.55
 const SOIL_Y = 0.42
@@ -15,38 +20,9 @@ const AISLE = 2.3 // between rows
 const HEIGHT = [0.3, 0.62, 1, 1.35, 1.6]
 const UP = new THREE.Vector3(0, 1, 0)
 
-const DAY_LOOK = {
-  sky: '#a9d8ec', grass: '#7fb765', rim: '#6aa352', soil: '#5a3a24', stone: ['#b8b1a2', '#a29c8f', '#cbc2b1', '#8f9484', '#b3a48c'], shrub: ['#2f6b3c', '#3f7f43', '#4f9349', '#2a5f45', '#679f4a'], fern: ['#3b8247', '#58a04f'], petal: ['#fff6e0', '#f7d9e6', '#ffe9a3'], blade: ['#5d9a48', '#8cc268'], path: '#e2cfa0', tree: ['#3f7a49', '#4f8f55'], trunk: '#6d4a2c',
-  frame: '#ffffff', glass: '#bfe6ee', glow: 0, sun: '#fff0cf', sunPower: 2.6, sky2: '#dff3ff', ground2: '#7d9a5c', fill: 1.5, plate: '#f9fdf3', ink: '#1d3522', thirst: '#1f6ba8', empty: '#d3e0c6',
-}
-const NIGHT_LOOK = {
-  sky: '#14233f', grass: '#27493a', rim: '#1d3a2e', soil: '#3f2a1c', stone: ['#6f7a80', '#5d686d', '#808a8c', '#536260', '#747468'], shrub: ['#1f5040', '#2a604a', '#357055', '#1d4a48', '#447a58'], fern: ['#2b6650', '#3f8062'], petal: ['#d9e4ff', '#cdbff0', '#ffe9a3'], blade: ['#2f5f49', '#3f7657'], path: '#6d664f', tree: ['#1b3d31', '#23493a'], trunk: '#3a2a1d',
-  frame: '#a9bdb0', glass: '#ffcf70', glow: 0.9, sun: '#b9ceff', sunPower: 2.3, sky2: '#4a6596', ground2: '#2c4438', fill: 2.4, plate: '#17302a', ink: '#edf5e2', thirst: '#7cc0f2', empty: '#406b5e',
-}
 const METER = ['#c9897c', '#c9897c', '#c6a15a', '#8fa07a', '#8fa07a']
 
 /* ---------- geometry ---------- */
-
-function paint(geometry, color) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry
-  g.deleteAttribute('uv')
-  const c = new THREE.Color(color)
-  const n = g.attributes.position.count
-  const data = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) data.set([c.r, c.g, c.b], i * 3)
-  g.setAttribute('color', new THREE.BufferAttribute(data, 3))
-  return g
-}
-
-const ball = (r, color, x = 0, y = 0, z = 0, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), color)
-
-/** Flat pointed leaf or petal growing out from the origin. */
-function blade(len, width, color, tilt, turn, thick = 0.035) {
-  return paint(
-    new THREE.SphereGeometry(0.5, 7, 5).scale(len, thick, width).translate(len / 2, 0, 0).rotateZ(tilt).rotateY(turn),
-    color,
-  )
-}
 
 function petals(n, len, width, color, tilt, start = 0, inner = 0) {
   return Array.from({ length: n }, (_, i) => {
@@ -148,8 +124,6 @@ function plantGeometry(kind, level, thirst, variant) {
 
 /* ---------- beds ---------- */
 
-const rand = (key) => (hash(key) % 1000) / 1000
-
 /** Rounded, slightly wobbly outline. `out` moves it away from the soil. */
 function edgePoint(p, turn, out = 0) {
   const c = Math.cos(turn)
@@ -194,54 +168,6 @@ function heapedSoil(p, color) {
   g.setIndex(faces)
   g.computeVertexNormals()
   return paint(g, color)
-}
-
-function stone(size, color, key, x, y, z) {
-  return paint(
-    new THREE.DodecahedronGeometry(size)
-      .scale(1 + rand(`${key}a`) * 0.45, 0.72 + rand(`${key}b`) * 0.3, 0.95 + rand(`${key}c`) * 0.25)
-      .rotateY(rand(`${key}d`) * 6)
-      .translate(x, y, z),
-    color,
-  )
-}
-
-function grassTuft(look, key, x, z, size = 1) {
-  return Array.from({ length: 5 }, (_, i) => {
-    const h = (0.2 + rand(`${key}${i}`) * 0.2) * size
-    return paint(
-      new THREE.ConeGeometry(0.035 * size, h, 3).translate(0, h / 2, 0).rotateZ(0.12 + rand(`${key}t${i}`) * 0.4).rotateY(i * 1.3).translate(x, 0, z),
-      look.blade[i % 2],
-    )
-  })
-}
-
-/** Rounded bush made of a few overlapping clumps, with a pinch of blossom on some. */
-function shrub(look, key, x, z, size) {
-  const color = look.shrub[hash(key) % look.shrub.length]
-  const other = look.shrub[(hash(key) + 1) % look.shrub.length]
-  const parts = [ball(size, color, x, size * 0.62, z, 0.86)]
-  for (let i = 0; i < 2; i++) {
-    const a = rand(`${key}${i}`) * Math.PI * 2
-    parts.push(ball(size * 0.66, i ? color : other, x + Math.cos(a) * size * 0.6, size * (0.5 + i * 0.36), z + Math.sin(a) * size * 0.6, 0.9))
-  }
-  if (rand(`${key}f`) > 0.62) {
-    const petal = look.petal[hash(`${key}p`) % look.petal.length]
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4
-      const up = 0.35 + (i / 7) * 0.6
-      const out = Math.sqrt(1 - up * up)
-      parts.push(paint(new THREE.OctahedronGeometry(0.035).translate(x + Math.cos(a) * out * size, size * 0.62 + up * size * 0.88, z + Math.sin(a) * out * size), petal))
-    }
-  }
-  return parts
-}
-
-/** Low rosette of arching fronds. */
-function fern(look, key, x, z, size, y = 0) {
-  return Array.from({ length: 7 }, (_, i) => (
-    blade(size, size * 0.26, look.fern[i % 2], 0.35 + rand(`${key}${i}`) * 0.55, i * 0.9 + rand(key) * 3).translate(x, y, z)
-  ))
 }
 
 /** A thick natural bed: heaped soil inside a dense border of shrubs, ferns and long grass. */
@@ -369,6 +295,7 @@ export function createGarden(host, { onPick }) {
   controls.screenSpacePanning = false
 
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide })
+  const leafy = windy(solid)
   const plants = new Map()
   const cache = new Map()
   const seen = new Map()
@@ -385,6 +312,10 @@ export function createGarden(host, { onPick }) {
   let still = 0
   let placed = false
   let fireflies = null
+  let land = null
+  let woods = null
+  let life = null
+  let overviewReach = 0
 
   const geometryFor = (kind, level, thirst, variant) => {
     const key = `${kind}-${level}-${thirst}-${variant}`
@@ -399,13 +330,15 @@ export function createGarden(host, { onPick }) {
     content.traverse((o) => {
       if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); return }
       if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose()
-      if (o.material && o.material !== solid) o.material.dispose()
-      if (o.isLight) o.dispose?.()
+      if (o.material && o.material !== solid && o.material !== leafy) o.material.dispose()
+      if (o.isLight || o.isInstancedMesh) o.dispose?.()
     })
     plants.clear()
     signs = []
     content = null
     fireflies = null
+    woods = null
+    life = null
   }
 
   const add = (parts, { cast = true } = {}) => {
@@ -417,57 +350,38 @@ export function createGarden(host, { onPick }) {
     return mesh
   }
 
-  const box = (w, h, d, color, x, y, z) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color)
-
   function buildGround(look, dark) {
-    const r = plan.radius + 7
+    land = landFor(plan.radius, look.season)
+    const r = land.outer
     scene.background = new THREE.Color(look.sky)
     scene.fog = new THREE.Fog(look.sky, r * 2.4, r * 6)
-    add([
-      paint(new THREE.CylinderGeometry(r, r * 0.96, 0.7, 56).translate(0, -0.35, 0), look.grass),
-      paint(new THREE.CylinderGeometry(r * 0.96, r * 0.5, r * 0.32, 24).translate(0, -0.7 - r * 0.16, 0), look.soil),
-    ], { cast: false })
+    const ground = new THREE.Mesh(groundGeometry(land, look), solid)
+    ground.receiveShadow = true
+    content.add(ground)
+    woods = woodland(land, look, leafy)
+    content.add(woods.group)
+    add(undergrowth(land, look, woods.spots))
 
-    const trees = []
-    const count = Math.round(r * 1.1)
-    for (let i = 0; i < count; i++) {
-      // Trees stand behind and beside the beds, so the front stays open.
-      const a = Math.PI * (0.86 + (i / (count - 1)) * 1.28)
-      const h = hash(`tree${i}`)
-      const s = 0.8 + (h % 10) / 14
-      const d = r - 1.4 - (h % 5) * 0.28
-      const [x, z] = [Math.cos(a) * d, Math.sin(a) * d]
-      trees.push(paint(new THREE.CylinderGeometry(0.1 * s, 0.14 * s, 0.9 * s, 6).translate(x, 0.45 * s, z), look.trunk))
-      const crown = i % 3
-        ? new THREE.IcosahedronGeometry(0.85 * s, 1).scale(1, 1.15, 1).translate(x, 1.65 * s, z)
-        : new THREE.ConeGeometry(0.8 * s, 2.5 * s, 7).translate(x, 1.95 * s, z)
-      trees.push(paint(crown, look.tree[i % 2]))
-    }
-    add(trees)
+    // Log cabin at the back
+    const home = (x, y, z) => [x * land.scale, y * land.scale, z * land.scale + land.cabin]
+    const { parts, glow } = cabinParts(look)
+    const cabin = add([...parts, ...seasonParts(look)])
+    const panes = new THREE.Mesh(mergeGeometries(glow), new THREE.MeshStandardMaterial({ color: look.pane, emissive: look.pane, emissiveIntensity: look.glow }))
+    glow.forEach((g) => g.dispose())
+    content.add(panes)
+    for (const m of [cabin, panes]) { m.scale.setScalar(land.scale); m.position.z = land.cabin }
 
-    // Glasshouse at the back
-    const gz = -(plan.radius + 3)
-    const posts = []
-    for (const x of [-1.6, -0.8, 0, 0.8, 1.6]) {
-      for (const z of [-1, 1]) posts.push(box(0.06, 1.5, 0.06, look.frame, x, 0.75, gz + z))
-      for (const side of [-1, 1]) {
-        posts.push(paint(new THREE.BoxGeometry(0.06, 0.06, 1.28).rotateX(side * 0.675).translate(x, 1.9, gz + side * 0.5), look.frame))
-      }
-    }
-    for (const z of [-1, 1]) posts.push(box(3.26, 0.06, 0.06, look.frame, 0, 1.5, gz + z), box(3.26, 0.14, 0.08, look.frame, 0, 0.07, gz + z))
-    posts.push(box(3.26, 0.07, 0.07, look.frame, 0, 2.3, gz))
-    add(posts)
-    const glass = new THREE.MeshStandardMaterial({ color: look.glass, transparent: true, opacity: dark ? 0.55 : 0.4, emissive: look.glass, emissiveIntensity: look.glow, side: THREE.DoubleSide, depthWrite: false })
-    const profile = new THREE.Shape([[-1, 0], [1, 0], [1, 1.5], [0, 2.3], [-1, 1.5]].map(([x, y]) => new THREE.Vector2(x, y)))
-    const house = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, { depth: 3.2, bevelEnabled: false }).translate(0, 0, -1.6).rotateY(Math.PI / 2), glass)
-    house.position.z = gz
-    content.add(house)
+    life = createLife({
+      land, look, dark, plots: plan.plots, smoke: home(...CHIMNEY), material: solid,
+      trees: woods.spots,
+    })
+    content.add(life.group)
 
     // Loose grass on the lawn, outside the beds
     const lawn = []
     for (let i = 0; i < Math.min(150, Math.round(r * 9)); i++) {
       const a = rand(`la${i}`) * Math.PI * 2
-      const d = Math.sqrt(rand(`ld${i}`)) * (r - 1)
+      const d = Math.sqrt(rand(`ld${i}`)) * (plan.radius + 1.5)
       const [x, z] = [Math.cos(a) * d, Math.sin(a) * d]
       if (plan.plots.some((p) => Math.abs(x - p.x) < p.w / 2 + 0.7 && Math.abs(z - p.z) < p.d / 2 + 0.7)) continue
       lawn.push(...grassTuft(look, `l${i}`, x, z, 0.9))
@@ -481,6 +395,11 @@ export function createGarden(host, { onPick }) {
       const d = plan.radius + 0.9 + (hash(`s${i}`) % 7) * 0.05
       stones.push(paint(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 7).rotateY(i).translate(Math.cos(a) * d, 0.03, Math.sin(a) * d), look.path))
     }
+    // One or two more lead to the porch
+    for (const k of land.scale > 1.2 ? [0.35, 0.85] : [0.85]) {
+      const z = -(plan.radius + 1.3) + (land.cabin + 2.55 * land.scale + plan.radius + 1.3) * k
+      stones.push(paint(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 7).rotateY(k * 9).translate(k * 0.2 - 0.1, 0.03, z), look.path))
+    }
     add(stones, { cast: false })
 
     content.add(new THREE.HemisphereLight(look.sky2, look.ground2, look.fill))
@@ -493,10 +412,10 @@ export function createGarden(host, { onPick }) {
     content.add(sun)
 
     if (dark) {
-      const lamp = new THREE.PointLight('#ffc868', 26, 13)
-      lamp.position.set(0, 1.4, gz + 1.6)
+      const lamp = new THREE.PointLight('#ffc868', 26 * land.scale, 13 * land.scale)
+      lamp.position.set(...home(LANTERN[0], LANTERN[1], LANTERN[2] + 0.5))
       content.add(lamp)
-      const spots = Array.from({ length: 46 }, (_, i) => {
+      const spots = Array.from({ length: look.season === 'winter' ? 0 : 46 }, (_, i) => {
         const a = (hash(`fa${i}`) % 628) / 100
         const d = ((hash(`fd${i}`) % 100) / 100) * (plan.radius + 3)
         return new THREE.Vector3(Math.cos(a) * d, 0.9 + (hash(`fy${i}`) % 20) / 10, Math.sin(a) * d)
@@ -507,13 +426,13 @@ export function createGarden(host, { onPick }) {
   }
 
   /** `beds`: [{ key, name, tempos: [{ id, name, stage, thirst, when, kind }] }] */
-  function update(beds, dark) {
+  function update(beds, dark, season) {
     clear()
     content = new THREE.Group()
     scene.add(content)
     const before = plan.radius
     plan = layoutBeds(beds)
-    const look = dark ? NIGHT_LOOK : DAY_LOOK
+    const look = lookFor(season, dark)
     buildGround(look, dark)
 
     const now = performance.now()
@@ -554,7 +473,8 @@ export function createGarden(host, { onPick }) {
     ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 6, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: look.thirst }))
     ring.visible = false
     content.add(ring)
-    controls.maxDistance = plan.radius * 3.6 + 8
+    // A narrow screen needs more room than this; keep what the overview asked for.
+    controls.maxDistance = Math.max(plan.radius * 3.6 + 8, overviewReach)
     controls.maxTargetRadius = plan.radius + 4
     if (!placed) { overview(true); placed = true }
     // More beds loaded, or a filter changed the size: show the whole garden again.
@@ -630,9 +550,14 @@ export function createGarden(host, { onPick }) {
 
   function paintFrame() {
     arrangeLabels()
-    if (scene.fog) {
+    if (woods) {
+      woods.clearView(camera)
+      // With reduced motion the garden holds one calm moment.
+      const s = calm ? 4 : performance.now() / 1000
+      leafy.blow(s)
+      life.step(s, camera)
       // Haze starts behind the garden, however far back the camera has to stand.
-      scene.fog.near = Math.max((plan.radius + 7) * 2.4, camera.position.distanceTo(controls.target) * 1.3)
+      scene.fog.near = Math.max(land.outer * 2.4, camera.position.distanceTo(controls.target) * 1.3)
       scene.fog.far = scene.fog.near * 2.5
     }
     renderer.render(scene, camera)
@@ -664,14 +589,16 @@ export function createGarden(host, { onPick }) {
     const target = new THREE.Vector3(0, 0.3, 0.6)
     const eye = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.1, 1000)
     const corners = plan.plots.flatMap((p) => [-1, 1].flatMap((a) => [-1, 1].map((b) => new THREE.Vector3(p.x + (a * p.w) / 2, 0.4, p.z + (b * p.d) / 2 + (b > 0 ? 1.1 : 0)))))
+    const ridge = new THREE.Vector3(0, 3.3 * land.scale, land.cabin)
     let dist = 9
     for (; dist < 200; dist *= 1.05) {
       eye.position.set(dist * 0.14, dist * 0.6, dist * 0.8)
       eye.lookAt(target)
       eye.updateMatrixWorld()
-      if (corners.every((c) => { const v = c.clone().project(eye); return Math.abs(v.x) < 0.95 && v.y < 0.62 && v.y > -0.82 })) break
+      if (corners.every((c) => { const v = c.clone().project(eye); return Math.abs(v.x) < 0.95 && v.y < 0.62 && v.y > -0.82 }) && ridge.clone().project(eye).y < 0.97) break
     }
-    controls.maxDistance = Math.max(controls.maxDistance, dist * 1.3)
+    overviewReach = dist * 1.3
+    controls.maxDistance = Math.max(plan.radius * 3.6 + 8, overviewReach)
     moveTo(target, eye.position.clone(), instant)
   }
 
@@ -856,6 +783,7 @@ export function createGarden(host, { onPick }) {
       clear()
       cache.forEach((g) => g.dispose())
       solid.dispose()
+      leafy.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       el.remove()

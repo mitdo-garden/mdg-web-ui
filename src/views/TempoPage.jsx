@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CopyPlus, Loader2, Sparkles, Trash2, X } from 'lucide-react'
-import Plant from '../components/Plant.jsx'
-import { flowerOf, groupBeds, hash, thirstOf } from '../beds.js'
+import GrowthPicker from '../components/GrowthPicker.jsx'
+import NameInput from '../components/NameInput.jsx'
+import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
+import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
 import { useStore } from '../store.jsx'
-import { tone, LEVELS, CHANNELS, MODES, generateExample, MAX_ENTITY_NAME, clampEntityName, scaleForName, nameLen } from '../lib.js'
+import { CHANNELS, MODES, generateExample, clampEntityName, scaleForName } from '../lib.js'
 import { selectTempo } from '../selectors.js'
 import MediaGallery from '../components/MediaGallery.jsx'
 import Burst from '../components/Burst.jsx'
@@ -115,22 +117,16 @@ function NameField({ name, onSave }) {
   useEffect(() => () => flush(), [])
 
   return (
-    <>
-      <input
-        value={draft}
-        onChange={(e) => {
-          const next = clampEntityName(e.target.value)
-          dirtyRef.current = true
-          draftRef.current = next
-          setDraft(next)
-        }}
-        onBlur={flush}
-        maxLength={MAX_ENTITY_NAME}
-        aria-label="Tempo name"
-        style={{ width: '100%', fontSize: 18, fontWeight: 500 }}
-      />
-      <div className="xs faint" style={{ marginTop: 4 }}>{nameLen(draft)}/{MAX_ENTITY_NAME}</div>
-    </>
+    <NameInput
+      value={draft}
+      placeholder="Name this tempo"
+      onChange={(next) => {
+        dirtyRef.current = true
+        draftRef.current = next
+        setDraft(next)
+      }}
+      onBlur={flush}
+    />
   )
 }
 
@@ -153,6 +149,8 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
   const [tagDraft, setTagDraft] = useState('')
   const [tagOpen, setTagOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
+  const copyRef = useRef(false)
+  copyRef.current = copyOpen
   const confirm = useConfirm()
   const closeRef = useRef(null)
   const [tagHi, setTagHi] = useState(0)
@@ -163,7 +161,8 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
     document.body.style.overflow = 'hidden'
     closeRef.current?.focus()
     const onKey = (e) => {
-      if (e.key !== 'Escape') return
+      // The copy dialog on top handles its own Escape.
+      if (e.key !== 'Escape' || copyRef.current) return
       e.preventDefault()
       onBack()
     }
@@ -202,17 +201,21 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
       onPointerDown={(e) => { if (e.target === e.currentTarget) onBack() }}
     >
       <div
-        className="tempo-peek tempo-detail"
+        className="tempo-peek season-popup tempo-detail"
         role="dialog"
         aria-modal="true"
         aria-labelledby="tempo-detail-title"
         onPointerDown={(e) => e.stopPropagation()}
         onSubmit={(e) => e.preventDefault()}
       >
+        <Garland />
+        <div className="tempo-peek-main">
+        <SeasonBand>
         <div className="tempo-peek-head">
-          <div className={`tempo-peek-titles${t ? ' has-plant' : ''}`}>
-            {t && <Plant kind={flowerOf(bed, t)} stage={t.confidence} thirst={thirstOf(t)} seed={hash(t.id)} />}
-            <h2 id="tempo-detail-title">{title}</h2>
+          <div className="tempo-peek-titles">
+            <h2 id="tempo-detail-title" className={t ? 'sr-only' : ''}>{title}</h2>
+            {t && <NameField key={t.id} name={t.name ?? ''} onSave={saveName} />}
+            {t && <p className="popup-meta"><b>{bed.name}</b> {waterLabel(t)}</p>}
           </div>
           <div className="tempo-peek-actions">
             {actions}
@@ -222,8 +225,10 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
           </div>
         </div>
         {nav}
+        </SeasonBand>
         <div className="tempo-peek-body" data-color-mode={dark ? 'dark' : 'light'}>
           {body}
+        </div>
         </div>
       </div>
     </div>,
@@ -491,11 +496,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
       ) : tab === 'review' ? (
         <section className="card" style={{ position: 'relative' }}>
           <h2>How confident are you?</h2>
-          <div className="rate">
-            {LEVELS.map((l, i) => (
-              <button key={l} type="button" className={t.confidence === i + 1 ? `tone-${tone(i + 1)}` : ''} onClick={() => rate(i + 1)}><b>{i + 1}</b>{l}</button>
-            ))}
-          </div>
+          <GrowthPicker kind={flowerOf(bed, t)} seed={hash(t.id)} value={t.confidence} onPick={rate} />
           <Burst k={burst} />
           <div className="row" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="sm muted">Reviewed {(t.history || []).length} times</span>
@@ -509,11 +510,6 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
         </section>
       ) : (
         <div className="stack">
-      <section className="card">
-        <h2>Name</h2>
-        <NameField key={t.id} name={t.name ?? ''} onSave={saveName} />
-      </section>
-
       <section className="card">
         <h2>Tags</h2>
       <div className="tag-row" aria-label="Tags">
