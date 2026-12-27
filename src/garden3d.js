@@ -579,20 +579,36 @@ export function createGarden(host, { onPick }) {
     return { x: host.clientWidth / 2 + v.x * ppu, y: host.clientHeight / 2 - v.y * ppu, depth, ppu }
   }
 
-  /** Labels too small to read are hidden. The plant being pointed at gets a readable one above it. */
+  /** A label's resting place is close enough to read. */
+  const readable = (tag, at) => tag.userData.size[1] * at.ppu > 21
+
+  /**
+   * Labels too small to read are hidden. The plant being pointed at gets a larger
+   * one: grown where it stands, or above the plant if its label was hidden.
+   */
   function arrangeLabels() {
     camera.updateMatrixWorld()
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
     for (const [id, p] of plants) {
       const { tag, home, mesh, top } = p
       const [w, h] = tag.userData.size
       const on = id === marked
+      const rest = onScreen(home)
+      const shown = rest.depth > 0 && readable(tag, rest)
+      let grow = 1
       tag.position.copy(home)
-      if (on) tag.position.set(mesh.position.x, SOIL_Y + top, mesh.position.z)
-      const { ppu } = onScreen(tag.position)
-      const grow = on ? Math.max(1, 66 / (h * ppu)) : 1
-      if (on) tag.position.y += h * grow * 0.5 + 12 / ppu
+      if (on && shown) {
+        // The top edge stays put, so the label grows away from its plant and stays under the pointer.
+        grow = Math.max(1, 66 / (h * rest.ppu))
+        tag.position.addScaledVector(up, (-h * (grow - 1)) / 2)
+      } else if (on) {
+        tag.position.set(mesh.position.x, SOIL_Y + top, mesh.position.z)
+        const { ppu } = onScreen(tag.position)
+        grow = Math.max(1, 66 / (h * ppu))
+        tag.position.y += h * grow * 0.5 + 12 / ppu
+      }
       tag.scale.set(w * grow, h * grow, 1)
-      tag.visible = on || h * ppu > 21
+      tag.visible = on || shown
       tag.material.depthTest = !on
       tag.renderOrder = on ? 10 : 0
     }
@@ -742,12 +758,10 @@ export function createGarden(host, { onPick }) {
    */
   let down = null
 
-  function inside(sprite, x, y, pad = 0) {
-    const at = onScreen(sprite.position)
+  function inside(sprite, x, y, position = sprite.position, [w, h] = [sprite.scale.x, sprite.scale.y]) {
+    const at = onScreen(position)
     if (at.depth <= 0) return 0
-    const w = sprite.scale.x * at.ppu
-    const h = sprite.scale.y * at.ppu
-    return Math.abs(x - at.x) < w / 2 + pad && Math.abs(y - at.y) < h / 2 + pad ? at.depth : 0
+    return Math.abs(x - at.x) < (w * at.ppu) / 2 && Math.abs(y - at.y) < (h * at.ppu) / 2 ? at.depth : 0
   }
 
   function under({ x, y, touch }) {
@@ -756,9 +770,10 @@ export function createGarden(host, { onPick }) {
     for (const [id, p] of plants) {
       const foot = onScreen(p.mesh.position)
       if (foot.depth <= 0) continue
-      // The lifted label belongs to the plant below it and must not block others.
-      if (p.tag.visible && id !== marked) {
-        const depth = inside(p.tag, x, y)
+      // Tested where the label rests, not where pointing at it has put it. Otherwise
+      // it would move away from the pointer, drop back, and flicker.
+      if (readable(p.tag, onScreen(p.home))) {
+        const depth = inside(p.tag, x, y, p.home, p.tag.userData.size)
         if (depth && depth / 1e4 - 1 < score) { score = depth / 1e4 - 1; best = { id } }
       }
       const head = onScreen(p.mesh.position.clone().setY(SOIL_Y + p.top))
@@ -769,6 +784,9 @@ export function createGarden(host, { onPick }) {
       if (away < Math.max(touch ? 24 : 13, foot.ppu * 0.36) && away < score) { score = away; best = { id } }
     }
     if (best) return best
+    // Nothing else here: the enlarged label still belongs to its plant.
+    const open = plants.get(marked)
+    if (open && inside(open.tag, x, y)) return { id: marked }
     const sign = signs.find((o) => o.visible && inside(o, x, y))
     return sign ? { bed: sign.userData.bed } : null
   }
