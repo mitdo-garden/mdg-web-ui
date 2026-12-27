@@ -2,7 +2,7 @@
 import '../seasons.js'
 
 /** Log cabin standing on 0,0. */
-function Cabin() {
+export function Cabin() {
   return (
     <>
       <path d="M22 -58V-94H37V-46Z" fill="var(--cabin-stone)" />

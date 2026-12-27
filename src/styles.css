@@ -254,15 +254,6 @@ button.confirm-danger:hover{background:color-mix(in srgb,var(--redbg) 70%,var(--
 .burst i{position:absolute;width:8px;height:8px;border-radius:2px;animation:fly .95s ease-out forwards}
 @keyframes fly{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(320deg);opacity:0}}
 
-.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px 20px;background:var(--bg) url('/login-garden-light.jpg?v=4') center/cover no-repeat}
-[data-theme="dark"] .login{background-image:url('/login-garden-dark.jpg?v=4')}
-.login-theme{position:fixed;top:16px;right:16px;color:var(--text2);background:color-mix(in srgb,var(--panel) 88%,transparent)}
-.login-card{width:min(400px,100%);background:var(--panel);border:.5px solid var(--line);border-radius:18px;padding:28px 24px 22px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 40px rgba(28,22,12,.08)}
-.login-card h1{font-size:28px;letter-spacing:-.4px;margin-top:4px}
-.login-card p{margin:0 0 8px}
-.login-error{color:var(--red);margin:0 0 4px}
-.auth-btn{width:100%;justify-content:center;padding:11px 14px;background:var(--panel);font-weight:500}
-.auth-btn:hover{background:var(--panel2)}
 .account{display:flex;align-items:center;gap:8px;padding:2px 4px}
 .account-mini{flex-direction:column;justify-content:center;padding:0}
 .account-open{display:flex;align-items:center;gap:8px;min-width:0;flex:1;border:none;padding:4px;text-align:left;color:inherit;border-radius:var(--radius);text-decoration:none;background:transparent;cursor:pointer}

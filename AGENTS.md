@@ -44,7 +44,7 @@ Sort, the review session, tempo flip, and sidebar collapse stay in the browser. 
 
 ## Look
 
-The whole app shares the garden's colors: leaf green and sky by day, night garden with lamp yellow in dark mode. The 3D scene fills the garden page behind the toolbar; other pages stand on `GardenScene`. Take colors from the tokens in `src/styles.css` and `src/garden.css`. No beige paper texture.
+The whole app shares the garden's colors: leaf green and sky by day, night garden with lamp yellow in dark mode. The 3D scene fills the garden page behind the toolbar; other pages stand on `GardenScene`, and sign-in on `LoginGarden`, which is flat so three.js is not loaded before sign-in. Take colors from the tokens in `src/styles.css` and `src/garden.css`. No beige paper texture.
 
 ## Layout
 
@@ -62,6 +62,8 @@ src/garden.css        garden and walk styles
 src/components/TempoMap.jsx    toolbar, 3D garden, create and walk
 src/components/Plant.jsx       SVG plant for the popup and the walk; colors shared with 3D
 src/components/GardenScene.jsx landscape behind the walk
+src/components/LoginGarden.jsx landscape behind sign-in and the loading screens, by season
+src/components/SeasonPicker.jsx season choice in the garden and on sign-in
 src/components/SeasonFrame.jsx season trim and coloured top band of the create, detail and review popups
 src/components/GrowthPicker.jsx confidence 1–5 as growth stages
 src/components/NameInput.jsx   tempo name as the popup title, edited in place

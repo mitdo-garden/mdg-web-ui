@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Github, Moon, Sun } from 'lucide-react'
 import { useDarkMode } from '../theme.js'
 import { AUTH_ERRORS, startGithub, startGoogle } from '../auth.js'
+import LoginGarden from '../components/LoginGarden.jsx'
+import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
+import SeasonPicker from '../components/SeasonPicker.jsx'
 
 function GoogleMark() {
   return (
@@ -14,7 +17,8 @@ function GoogleMark() {
   )
 }
 
-export default function LoginScreen() {
+/** Sign-in, standing in the garden. `waiting` shows the garden alone while the session or the plants load. */
+export default function LoginScreen({ waiting = false }) {
   const { dark, toggle } = useDarkMode()
   const [pending, setPending] = useState(null)
   const [error, setError] = useState(null)
@@ -35,8 +39,11 @@ export default function LoginScreen() {
     else startGoogle()
   }
 
+  if (waiting) return <div className="login"><LoginGarden /></div>
+
   return (
     <div className="login">
+      <LoginGarden />
       <button
         type="button"
         className="ghost login-theme"
@@ -48,10 +55,13 @@ export default function LoginScreen() {
         {dark ? 'Light mode' : 'Dark mode'}
       </button>
       <section className="login-card" aria-labelledby="login-title">
-        <div className="logo">Mitdo</div>
-        <h1 id="login-title">Sign In</h1>
-        <p className="muted sm">Access your garden with this account.</p>
-        {error && <p className="login-error sm" role="alert">{error}</p>}
+        <Garland />
+        <SeasonBand>
+          <div className="logo">Mitdo</div>
+          <h1 id="login-title">Sign In</h1>
+        </SeasonBand>
+        <p className="muted">Access your garden with this account.</p>
+        {error && <p className="login-error" role="alert">{error}</p>}
         <button type="button" className="auth-btn" disabled={!!pending} onClick={() => signIn('google')}>
           <GoogleMark /> Continue with Google
         </button>
@@ -59,6 +69,7 @@ export default function LoginScreen() {
           <Github size={18} aria-hidden /> Continue with GitHub
         </button>
       </section>
+      <SeasonPicker />
     </div>
   )
 }

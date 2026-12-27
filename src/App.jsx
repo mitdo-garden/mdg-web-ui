@@ -148,9 +148,8 @@ export default function App() {
       .finally(() => setGardenReady(true))
   }, [ready, state.user, dispatch])
 
-  if (!ready) return <div className="login" />
-  if (!state.user) return <LoginScreen />
-  if (!gardenReady) return <div className="login" />
+  // One element for all three, so the garden behind does not restart between them.
+  if (!ready || !state.user || !gardenReady) return <LoginScreen waiting={!ready || !!state.user} />
 
   const tempoOpen = location.pathname.startsWith('/tempos/')
 

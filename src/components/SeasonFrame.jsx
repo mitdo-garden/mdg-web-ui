@@ -49,17 +49,22 @@ export function Garland() {
   return <>{row(0, 220, 'left')}{row(540, 760, 'right')}</>
 }
 
-const FALLING = Array.from({ length: 9 }, (_, i) => ({
+const falling = (count) => Array.from({ length: count }, (_, i) => ({
   left: `${(i * 23 + 6) % 100}%`,
   animationDuration: `${7 + (i * 5) % 6}s`,
   animationDelay: `${-((i * 3.7) % 12)}s`,
 }))
 
+/** Petals, seeds, leaves or snow falling through the parent. */
+export function SeasonAir({ count = 9 }) {
+  return <div className="season-air" aria-hidden>{falling(count).map((style, i) => <i key={i} style={style} />)}</div>
+}
+
 /** The popup's coloured top, with petals, leaves or snow drifting behind the title. */
 export function SeasonBand({ children }) {
   return (
     <div className="season-band">
-      <div className="season-air" aria-hidden>{FALLING.map((style, i) => <i key={i} style={style} />)}</div>
+      <SeasonAir />
       {children}
     </div>
   )
