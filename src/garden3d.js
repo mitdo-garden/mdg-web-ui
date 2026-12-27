@@ -305,6 +305,7 @@ function label(look, { name, when = '', meter = 0, thirsty = false, big = false 
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, toneMapped: false, fog: false }))
   const s = big ? 0.0046 : 0.0031
   sprite.scale.set(canvas.width * s, canvas.height * s, 1)
+  sprite.userData.size = [canvas.width * s, canvas.height * s]
   return sprite
 }
 
@@ -361,12 +362,13 @@ export function createGarden(host, { onPick }) {
   controls.enableDamping = !calm
   controls.dampingFactor = 0.08
   controls.maxPolarAngle = 1.42
-  controls.minDistance = 2.6
+  controls.minDistance = 1.6
+  // Zoom towards the pointer, or between two fingers.
+  controls.zoomToCursor = true
+  controls.zoomSpeed = 1.4
   controls.screenSpacePanning = false
 
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide })
-  const hitMaterial = new THREE.MeshBasicMaterial({ visible: false })
-  const hitGeometry = new THREE.CylinderGeometry(0.55, 0.55, 1.7, 6).translate(0, 0.85, 0)
   const plants = new Map()
   const cache = new Map()
   const seen = new Map()
@@ -374,6 +376,9 @@ export function createGarden(host, { onPick }) {
   let plan = { plots: [], radius: 6 }
   let ring = null
   let marked = null
+  let hovered = null
+  let pointer = null
+  let signs = []
   let fly = null
   let paused = false
   let frame = 0
@@ -390,14 +395,15 @@ export function createGarden(host, { onPick }) {
   const clear = () => {
     if (!content) return
     scene.remove(content)
-    const shared = new Set([hitGeometry, ...cache.values()])
+    const shared = new Set(cache.values())
     content.traverse((o) => {
       if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); return }
       if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose()
-      if (o.material && o.material !== solid && o.material !== hitMaterial) o.material.dispose()
+      if (o.material && o.material !== solid) o.material.dispose()
       if (o.isLight) o.dispose?.()
     })
     plants.clear()
+    signs = []
     content = null
     fireflies = null
   }
@@ -519,6 +525,8 @@ export function createGarden(host, { onPick }) {
       // On the front board, where it hides neither its own plants nor the bed behind.
       sign.position.set(x, 0.3, z + d / 2 + 1.05)
       sign.userData.bed = p.bed.key
+      sign.userData.count = p.bed.tempos.length
+      signs.push(sign)
       content.add(sign)
 
       // Tall plants at the back, so they do not hide the sprouts.
@@ -533,16 +541,12 @@ export function createGarden(host, { onPick }) {
         mesh.position.set(px, SOIL_Y - 0.02, pz)
         mesh.castShadow = true
         mesh.receiveShadow = true
-        const hit = new THREE.Mesh(hitGeometry, hitMaterial)
-        hit.position.copy(mesh.position)
         const tag = label(look, { name: t.name, when: t.when, meter: t.stage, thirsty: t.thirst > 0 })
         tag.position.set(px, SOIL_Y + 0.2, pz + 0.55)
-        hit.userData.id = t.id
-        tag.userData.id = t.id
-        content.add(mesh, hit, tag)
+        content.add(mesh, tag)
         const changed = seen.get(t.id) !== t.stage
         seen.set(t.id, t.stage)
-        plants.set(t.id, { mesh, phase: seed % 63, born: changed && !calm ? now + Math.min(900, order * 35) : 0 })
+        plants.set(t.id, { mesh, tag, home: tag.position.clone(), top: HEIGHT[t.stage - 1] * (t.thirst ? 0.85 : 1.1) + (t.stage > 3 && !t.thirst ? 0.2 : 0), phase: seed % 63, born: changed && !calm ? now + Math.min(900, order * 35) : 0 })
         order += 1
       })
     }
@@ -551,6 +555,7 @@ export function createGarden(host, { onPick }) {
     ring.visible = false
     content.add(ring)
     controls.maxDistance = plan.radius * 3.6 + 8
+    controls.maxTargetRadius = plan.radius + 4
     if (!placed) { overview(true); placed = true }
     // More beds loaded, or a filter changed the size: show the whole garden again.
     else if (Math.abs(plan.radius - before) > before * 0.12) overview()
@@ -564,6 +569,64 @@ export function createGarden(host, { onPick }) {
     ring.visible = Boolean(p)
     if (p) ring.position.set(p.mesh.position.x, SOIL_Y + 0.02, p.mesh.position.z)
     draw()
+  }
+
+  /** Where a point is on the canvas, and how many pixels one unit covers there. */
+  function onScreen(position) {
+    const v = position.clone().applyMatrix4(camera.matrixWorldInverse)
+    const depth = -v.z
+    const ppu = host.clientHeight / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(depth, 0.01))
+    return { x: host.clientWidth / 2 + v.x * ppu, y: host.clientHeight / 2 - v.y * ppu, depth, ppu }
+  }
+
+  /** Labels too small to read are hidden. The plant being pointed at gets a readable one above it. */
+  function arrangeLabels() {
+    camera.updateMatrixWorld()
+    for (const [id, p] of plants) {
+      const { tag, home, mesh, top } = p
+      const [w, h] = tag.userData.size
+      const on = id === marked
+      tag.position.copy(home)
+      if (on) tag.position.set(mesh.position.x, SOIL_Y + top, mesh.position.z)
+      const { ppu } = onScreen(tag.position)
+      const grow = on ? Math.max(1, 66 / (h * ppu)) : 1
+      if (on) tag.position.y += h * grow * 0.5 + 12 / ppu
+      tag.scale.set(w * grow, h * grow, 1)
+      tag.visible = on || h * ppu > 21
+      tag.material.depthTest = !on
+      tag.renderOrder = on ? 10 : 0
+    }
+    const taken = []
+    // Larger beds first: where names would cover each other, the smaller bed's name waits until you are closer.
+    for (const sign of [...signs].sort((a, b) => b.userData.count - a.userData.count)) {
+      const [w, h] = sign.userData.size
+      const at = onScreen(sign.position)
+      const grow = Math.max(1, 22 / (h * at.ppu))
+      sign.scale.set(w * grow, h * grow, 1)
+      // From afar the names stay on top; up close they stand among the plants.
+      sign.material.depthTest = grow === 1
+      sign.renderOrder = grow === 1 ? 0 : 5
+      const box = { x: at.x, y: at.y, w: w * grow * at.ppu, h: h * grow * at.ppu }
+      sign.visible = at.depth > 0 && (grow === 1 || !taken.some((o) => Math.abs(o.x - box.x) < (o.w + box.w) / 2 + 2 && Math.abs(o.y - box.y) < (o.h + box.h) / 2 + 2))
+      if (sign.visible) taken.push(box)
+    }
+  }
+
+  function paintFrame() {
+    arrangeLabels()
+    if (scene.fog) {
+      // Haze starts behind the garden, however far back the camera has to stand.
+      scene.fog.near = Math.max((plan.radius + 7) * 2.4, camera.position.distanceTo(controls.target) * 1.3)
+      scene.fog.far = scene.fog.near * 2.5
+    }
+    renderer.render(scene, camera)
+  }
+
+  /** Move nearer (factor below 1) or away, towards `target` if given. */
+  function zoom(factor, target = controls.target.clone()) {
+    const from = camera.position.clone().sub(controls.target)
+    from.setLength(Math.min(controls.maxDistance, Math.max(controls.minDistance, from.length() * factor)))
+    moveTo(target, target.clone().add(from))
   }
 
   function moveTo(target, position, instant) {
@@ -627,11 +690,13 @@ export function createGarden(host, { onPick }) {
       busy = true
     }
     controls.update()
+    camera.updateMatrixWorld()
+    followPointer()
     if (!calm) {
       const s = now / 1000
       for (const p of plants.values()) {
         const k = p.born ? Math.min(1, Math.max(0.01, (now - p.born) / 700)) : 1
-        p.mesh.scale.setScalar(k === 1 ? 1 : 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2)
+        p.mesh.scale.setScalar(k === 1 ? (p === plants.get(marked) ? 1.12 : 1) : 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2)
         p.mesh.rotation.z = Math.sin(s * 1.1 + p.phase) * 0.028
       }
       if (fireflies) {
@@ -640,14 +705,14 @@ export function createGarden(host, { onPick }) {
         fireflies.material.opacity = 0.6 + Math.sin(s * 2.1) * 0.35
       }
     }
-    renderer.render(scene, camera)
+    paintFrame()
     if (busy) draw()
   }
 
   function draw() {
     if (paused) {
       // Behind a popup: one still frame, so the garden is never blank or out of date.
-      if (!still) still = requestAnimationFrame(() => { still = 0; controls.update(); renderer.render(scene, camera) })
+      if (!still) still = requestAnimationFrame(() => { still = 0; controls.update(); paintFrame() })
     } else if (!frame) frame = requestAnimationFrame(tick)
   }
 
@@ -671,39 +736,86 @@ export function createGarden(host, { onPick }) {
 
   /* ---------- pointer ---------- */
 
-  const ray = new THREE.Raycaster()
-  const point = new THREE.Vector2()
+  /*
+   * Picking works on what is seen, in screen pixels. Boxes in the scene overlap
+   * once a garden is full, and then the wrong plant answers.
+   */
   let down = null
-  let hovered = null
 
-  function under(e) {
-    if (!content) return null
-    const r = el.getBoundingClientRect()
-    point.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
-    ray.setFromCamera(point, camera)
-    const targets = content.children.filter((o) => o.userData.id || o.userData.bed)
-    return ray.intersectObjects(targets, false)[0]?.object.userData || null
+  function inside(sprite, x, y, pad = 0) {
+    const at = onScreen(sprite.position)
+    if (at.depth <= 0) return 0
+    const w = sprite.scale.x * at.ppu
+    const h = sprite.scale.y * at.ppu
+    return Math.abs(x - at.x) < w / 2 + pad && Math.abs(y - at.y) < h / 2 + pad ? at.depth : 0
   }
-  const onDown = (e) => { down = [e.clientX, e.clientY] }
-  const onUp = (e) => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return }
-    down = null
-    const found = under(e)
-    if (found?.bed) focusBed(found.bed)
-    else if (found?.id) onPick(found.id)
+
+  function under({ x, y, touch }) {
+    let best = null
+    let score = Infinity
+    for (const [id, p] of plants) {
+      const foot = onScreen(p.mesh.position)
+      if (foot.depth <= 0) continue
+      // The lifted label belongs to the plant below it and must not block others.
+      if (p.tag.visible && id !== marked) {
+        const depth = inside(p.tag, x, y)
+        if (depth && depth / 1e4 - 1 < score) { score = depth / 1e4 - 1; best = { id } }
+      }
+      const head = onScreen(p.mesh.position.clone().setY(SOIL_Y + p.top))
+      const dx = head.x - foot.x
+      const dy = head.y - foot.y
+      const k = Math.min(1, Math.max(0, ((x - foot.x) * dx + (y - foot.y) * dy) / (dx * dx + dy * dy || 1)))
+      const away = Math.hypot(x - foot.x - dx * k, y - foot.y - dy * k)
+      if (away < Math.max(touch ? 24 : 13, foot.ppu * 0.36) && away < score) { score = away; best = { id } }
+    }
+    if (best) return best
+    const sign = signs.find((o) => o.visible && inside(o, x, y))
+    return sign ? { bed: sign.userData.bed } : null
   }
-  const onMove = (e) => {
-    if (e.buttons || e.pointerType === 'touch') return
-    const found = under(e)
+
+  /** Follow the pointer once per frame, so it stays right while the camera moves. */
+  function followPointer() {
+    if (!pointer || down || fly) return
+    const found = under(pointer)
     el.style.cursor = found ? 'pointer' : 'grab'
     const id = found?.id || null
     if (id !== hovered) { hovered = id; mark(id) }
   }
-  const onLeave = () => { hovered = null; mark(null) }
+
+  const spot = (e) => {
+    const r = el.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top, touch: e.pointerType === 'touch' }
+  }
+  const onDown = (e) => { down = [e.clientX, e.clientY]; el.style.cursor = 'grabbing' }
+  const onUp = (e) => {
+    const start = down
+    down = null
+    if (!start || e.button || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) return
+    const found = under(spot(e))
+    if (found?.bed) focusBed(found.bed)
+    else if (found?.id) onPick(found.id)
+  }
+  const onMove = (e) => {
+    if (e.pointerType === 'touch') return
+    pointer = spot(e)
+    draw()
+  }
+  const onLeave = () => { pointer = null; down = null; if (hovered) { hovered = null; mark(null) } }
+  /** Double-click empty ground to move in on that spot. */
+  const onDouble = (e) => {
+    const at = spot(e)
+    if (under(at)) return
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(new THREE.Vector2((at.x / host.clientWidth) * 2 - 1, 1 - (at.y / host.clientHeight) * 2), camera)
+    const ground = ray.ray.intersectPlane(new THREE.Plane(UP, -SOIL_Y), new THREE.Vector3())
+    if (ground && ground.length() < plan.radius + 6) zoom(0.45, ground)
+  }
   el.addEventListener('pointerdown', onDown)
   el.addEventListener('pointerup', onUp)
+  el.addEventListener('pointercancel', onLeave)
   el.addEventListener('pointermove', onMove)
   el.addEventListener('pointerleave', onLeave)
+  el.addEventListener('dblclick', onDouble)
 
   return {
     update,
@@ -711,9 +823,11 @@ export function createGarden(host, { onPick }) {
     mark,
     focusBed,
     overview,
+    zoom,
     setPaused(value) {
       paused = value
-      if (!value) draw()
+      if (value) onLeave()
+      else draw()
     },
     dispose() {
       paused = true
@@ -723,8 +837,6 @@ export function createGarden(host, { onPick }) {
       controls.dispose()
       clear()
       cache.forEach((g) => g.dispose())
-      hitGeometry.dispose()
-      hitMaterial.dispose()
       solid.dispose()
       renderer.dispose()
       renderer.forceContextLoss()

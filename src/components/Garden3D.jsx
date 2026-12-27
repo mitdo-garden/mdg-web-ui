@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Droplet, Maximize } from 'lucide-react'
+import { Droplet, Maximize, Minus, Plus } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { flowerOf, thirstOf, waterLabel } from '../beds.js'
 import { createGarden } from '../garden3d.js'
@@ -70,6 +70,10 @@ export default function Garden3D({ beds, onOpen, emptyText = '', paused = false 
           </li>
         )))}
       </ul>
+      <div className="g3d-zoom" role="group" aria-label="Zoom">
+        <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => gardenRef.current?.zoom(0.6)}><Plus size={18} aria-hidden /></button>
+        <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => gardenRef.current?.zoom(1.6)}><Minus size={18} aria-hidden /></button>
+      </div>
       <nav className="g3d-beds" aria-label="Beds">
         <button type="button" onClick={() => gardenRef.current?.overview()}>
           <Maximize size={15} aria-hidden /> Whole garden

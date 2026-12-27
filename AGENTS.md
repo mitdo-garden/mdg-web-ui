@@ -29,8 +29,8 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** â€
 
 ## Rules that the UI already enforces
 
-- The list is a garden and shows tempos only. There is no map position. Beds are computed in the browser from shared tags (`src/beds.js`): a tempo stands in the bed of its most shared tag, tags used once share the mixed border. Beds are never stored and are not collections.
-- A plant shows real data: growth stage is confidence, drooping is due, straw colour is overdue by more than a day. The flower kind only marks the topic. The garden is 3D only. Clicking a plant opens its detail popup directly, with no card in between. Positions are computed, never saved.
+- The list is a garden and shows tempos only. There is no map position. Beds are computed in the browser from shared tags (`src/beds.js`): a tempo stands in the bed of its most shared tag, tags used once share the mixed border. A bed with more than 24 tempos splits into tag combinations (`aws + ecs`) that keep the topic's flower. Beds are never stored and are not collections.
+- A plant shows real data: growth stage is confidence, drooping is due, straw colour is overdue by more than a day. The flower kind only marks the topic. The garden is 3D only. Clicking a plant opens its detail popup directly, with no card in between. Positions are computed, never saved. Picking is done in screen pixels (`under` in `src/garden3d.js`), and labels too small to read are hidden until the plant is pointed at.
 - Add a tempo by name. Delete sits in the detail popup. Opening a tempo navigates to `/tempos/:id` and shows the detail popup over the current screen. Tabs are `/examples`, `/review`, and `/reminder` on that same popup. Do not place tempos by clicking a canvas.
 - Tags are lowercase tokens on tempos. The list filter searches tags with `GET /tags` as you type and shows each full name. The tag field on a tempo searches existing tags the same way and can add a new one. Replacing tags with `[]` must stick.
 - Confidence is the growth stage, the meter color and the 1â€“5 control. Do not add a sentence that restates it.

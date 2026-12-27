@@ -13,7 +13,7 @@ const STEPS = [
     focus: 'inset',
     focusSize: { w: 340, h: 240 },
     title: 'Your garden',
-    body: 'Every plant is a tempo. It grows from sprout to bloom as you get surer of it, and droops when it is due. Drag to look around, click a plant to open it.',
+    body: 'Every plant is a tempo. It grows from sprout to bloom as you get surer of it, and droops when it is due. Drag to look around, scroll to zoom in where you point, click a plant to open it.',
     placement: 'bottom',
   },
   {
@@ -29,7 +29,7 @@ const STEPS = [
     target: '.g3d-beds',
     fallback: '[data-tour="map"]',
     title: 'Tags make the beds',
-    body: 'Tempos that share a tag grow in one bed with their own flower. These buttons take you to a topic.',
+    body: 'Tempos that share a tag grow in one bed with their own flower. A crowded topic splits into beds by its other tags. These buttons take you to a topic.',
     placement: 'top',
   },
   {

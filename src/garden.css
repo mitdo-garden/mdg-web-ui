@@ -86,11 +86,15 @@
 .g3d-beds{position:absolute;left:26px;right:26px;bottom:18px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:none}
 .g3d-beds button{flex:none;max-width:220px;overflow:hidden;white-space:nowrap;background:var(--plate);border-color:transparent;pointer-events:auto}
 .g3d-beds button:hover{border-color:var(--accent)}
+.g3d-zoom{position:absolute;right:26px;bottom:78px;display:grid;border-radius:var(--radius);overflow:hidden;background:var(--plate)}
+.g3d-zoom button{width:42px;height:42px;padding:0;justify-content:center;border:0;border-radius:0}
+.g3d-zoom button+button{border-top:1px solid var(--line)}
 .g3d-due{display:inline-flex;align-items:center;gap:2px;color:var(--water);font-size:13px;font-weight:600}
 @media (max-width:860px){
   .garden{height:max(620px,92dvh);margin:-16px;padding:16px 16px 12px}
   .g3d-title h1{font-size:22px}
   .g3d-beds{left:16px;right:16px;bottom:12px}
+  .g3d-zoom{right:16px;bottom:66px}
 }
 
 .g3d-title h1+p{margin-bottom:0}
