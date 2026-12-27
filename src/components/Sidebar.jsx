@@ -2,6 +2,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Sprout, Bell, Flame, ChevronLeft, ChevronRight, Moon, Sun, LogOut } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { isDue, streak } from '../lib.js'
+import { usePhone } from '../phone.js'
 import { useDarkMode } from '../theme.js'
 import { logout, providerLabel } from '../auth.js'
 import { navSection, paths } from '../paths.js'
@@ -20,6 +21,38 @@ export default function Sidebar({ collapsed, setCollapsed }) {
   const due = tempos.filter(isDue).length
   const days = streak(tempos)
   const section = navSection(location.pathname, location.state?.from)
+  const phone = usePhone()
+
+  // On a phone the garden needs the width, so the menu is a bar at the bottom.
+  if (phone) {
+    const tab = (id) => ({
+      className: () => `nav-item ${section === id ? 'on' : ''}`,
+      onClick: () => document.querySelector('.main')?.scrollTo(0, 0),
+    })
+    return (
+      <nav className="tabbar" aria-label="Navigation">
+        {NAV.map(({ to, id, label, Icon, end }) => (
+          <NavLink key={id} to={to} end={end} {...tab(id)}>
+            <Icon size={21} aria-hidden />
+            <span>{label}</span>
+            {id === 'map' && due > 0 && <span className="badge">{due}</span>}
+          </NavLink>
+        ))}
+        <button type="button" className="nav-item" aria-pressed={dark} aria-label="Dark mode" onClick={toggle}>
+          {dark ? <Sun size={21} aria-hidden /> : <Moon size={21} aria-hidden />}
+          <span>{dark ? 'Light' : 'Dark'}</span>
+        </button>
+        {user && (
+          <NavLink to={paths.profile} {...tab('profile')}>
+            <span className="avatar" aria-hidden>
+              {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : user.name.slice(0, 1).toUpperCase()}
+            </span>
+            <span>Profile</span>
+          </NavLink>
+        )}
+      </nav>
+    )
+  }
 
   return (
     <aside className={`side ${collapsed ? 'side-collapsed' : ''}`}>

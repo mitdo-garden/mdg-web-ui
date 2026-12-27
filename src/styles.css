@@ -248,7 +248,7 @@ button.confirm-danger:hover{background:color-mix(in srgb,var(--redbg) 70%,var(--
 .toggle::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--panel);transition:transform .15s}
 .toggle.on{background:var(--accent)}.toggle.on::after{transform:translateX(16px)}
 @media (prefers-reduced-motion:reduce){.flash{animation:none!important}}
-@media (max-width:860px){body:has(.app){overflow:auto}.app{height:auto;min-height:100vh;overflow:visible}.side{height:auto;overflow:visible}.main{padding:16px;overflow:visible}.app{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.lightbox{padding:52px 12px}.lightbox img{width:calc(100vw - 24px);height:min(78vh,calc(100vh - 120px))}.tempo-peek{width:100%;max-height:92vh;border-radius:14px 14px 0 0}.tempo-peek-backdrop{align-items:flex-end;padding:0}.media-upload-grid{grid-template-columns:1fr}}
+@media (max-width:860px),(max-height:500px){.main{padding:16px}.app,.app.collapsed{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}input,select,textarea{font-size:16px}.grid2{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.lightbox{padding:52px 12px}.lightbox img{width:calc(100vw - 24px);height:min(78vh,calc(100vh - 120px))}.tempo-peek{width:100%;max-height:92vh;border-radius:14px 14px 0 0}.tempo-peek-backdrop{align-items:flex-end;padding:0}.media-upload-grid{grid-template-columns:1fr}}
 
 .burst{position:absolute;left:50%;top:40%;pointer-events:none}
 .burst i{position:absolute;width:8px;height:8px;border-radius:2px;animation:fly .95s ease-out forwards}
@@ -278,3 +278,12 @@ button.confirm-danger:hover{background:color-mix(in srgb,var(--redbg) 70%,var(--
 .profile-card{display:flex;align-items:center;gap:16px}
 .profile-id{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .profile-id h2{margin:0}
+
+/* ===== Phone: the menu is a bar at the bottom ===== */
+.tabbar{grid-row:2;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:4px 6px max(4px,env(safe-area-inset-bottom));z-index:2}
+.tabbar .nav-item{position:relative;flex:1;flex-direction:column;justify-content:center;gap:2px;min-width:0;height:52px;padding:0;font-size:12.5px;line-height:1.2}
+.tabbar .nav-item.on{background:none;font-weight:600}
+.tabbar .avatar{width:22px;height:22px;font-size:11px}
+.tabbar .nav-item.on .avatar{outline:2px solid var(--accent);outline-offset:1px}
+.tabbar .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--redbg);color:var(--red);border-radius:999px;font-size:11px;font-weight:600;line-height:1.5;padding:0 6px}
+@media (max-width:860px),(max-height:500px){body:has(.app){background:var(--panel)}}

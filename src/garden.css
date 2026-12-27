@@ -73,7 +73,7 @@
 .walk-trail .plant{width:100%;height:100%}
 .walk-count{flex:none;font-size:14px;color:var(--text2);font-variant-numeric:tabular-nums}
 
-@media (max-width:860px){
+@media (max-width:860px),(max-height:500px){
   .walk{grid-template:34% minmax(0,1fr) auto/minmax(0,1fr)}
   .walk-plant{height:80%}
   .walk-bed{left:16px;bottom:12px;font-size:14px}
@@ -101,15 +101,6 @@
 .g3d-seasons label:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
 .g3d-seasons input{position:absolute;opacity:0;pointer-events:none}
 .g3d-due{display:inline-flex;align-items:center;gap:2px;color:var(--water);font-size:13px;font-weight:600}
-@media (max-width:860px){
-  .garden{height:max(620px,92dvh);margin:-16px;padding:16px 16px 12px}
-  .g3d-title h1{font-size:22px}
-  .g3d-beds{left:16px;right:16px;bottom:12px}
-  .g3d-zoom{right:16px;bottom:66px}
-  .g3d-seasons{left:16px;bottom:66px}
-  .g3d-seasons span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .g3d-seasons label{height:40px;padding:0 12px}
-}
 
 .g3d-title h1+p{margin-bottom:0}
 .g3d-more{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:14.5px}
@@ -225,7 +216,7 @@
 .review-done .trow .plant{width:34px;height:43px;flex:none}
 .review-done .trow-name{flex:1;min-width:0;overflow-wrap:anywhere}
 
-@media (max-width:860px){
+@media (max-width:860px),(max-height:500px){
   .tempo-peek.season-popup{height:92dvh;border-radius:16px 16px 0 0}
   .garland{width:150px;height:48px;bottom:calc(100% - 14px)}
   .popup-plant{width:46px;height:58px}
@@ -247,3 +238,74 @@
   .rate .plant{width:36px;height:45px}
   .review-foot{padding-block:8px 10px;gap:4px}
 }
+
+/* ===== Phone garden: tools on top, thumbs below, plants in between ===== */
+@media (max-width:860px),(max-height:500px){
+  .garden{grid-template-rows:auto auto minmax(0,1fr);gap:8px;height:max(280px,calc(100dvh - 61px - env(safe-area-inset-bottom)));margin:-16px;padding:12px 12px 0}
+  .garden-bar{position:static;justify-content:flex-start;gap:8px 6px}
+  .garden-bar>.map-toolbar-filters,.garden-bar>.garden-actions{display:contents}
+  .garden-bar input{width:100%!important;height:42px}
+  .garden-bar .map-toolbar-filters>input,.garden-bar .tag-filter{order:-1;flex:1 1 46%;min-width:0;width:auto!important}
+  .garden-bar .tag-filter{position:static;gap:4px}
+  .garden-bar .tag-filter .tag-menu{top:58px;left:12px;right:12px;width:auto;max-width:none;max-height:46dvh}
+  .garden-bar .tag-menu button{padding:10px 12px;font-size:16px}
+  .garden-bar .map-toolbar-filters>button,.garden-bar .garden-actions>button:not(.primary){height:36px;padding:0 12px;border-radius:999px;font-size:14.5px}
+  .garden-bar .garden-actions>button:not(.primary) svg{display:none}
+  .garden-bar .primary{position:absolute;right:12px;bottom:64px;height:48px;padding:0 18px 0 14px;border-radius:999px;font-weight:600;background:var(--accent);border-color:var(--accent);color:var(--plate);box-shadow:0 4px 14px rgba(16,32,20,.3)}
+  .g3d-title{display:grid;grid-template-columns:auto auto;align-items:center;justify-content:space-between;justify-self:stretch;gap:0 12px;padding:8px 12px 9px}
+  .g3d-title h1{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .g3d-title p{grid-column:1/-1;grid-row:2;margin:0;font-size:14px;line-height:1.4}
+  .g3d-more{margin:0;gap:8px;font-size:14px;white-space:nowrap}
+  .g3d-more button{padding:3px 11px}
+  .g3d-zoom{display:none}
+  .g3d-seasons{left:12px;bottom:66px}
+  .g3d-seasons span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .g3d-seasons label{width:40px;height:36px;padding:0;justify-content:center}
+  .g3d-beds{left:0;right:0;bottom:12px;padding:0 12px;pointer-events:auto}
+  .g3d-beds button{height:42px}
+}
+@media (max-width:360px){.garden-bar .map-toolbar-filters>button,.garden-bar .garden-actions>button:not(.primary){padding:0 9px}.garden-bar .primary{padding:0 14px 0 10px;font-size:14.5px}}
+
+@media (max-width:860px),(max-height:500px){
+  .tag-x,.season-popup .tag-row .tag-x{padding:4px 8px;margin:-4px -4px -4px 0;font-size:18px}
+  .season-popup .tag-row span{font-size:15px;padding:5px 12px}
+  .season-popup .tag-add input{font-size:16px;padding:5px 12px}
+  .season-popup .tabs{display:grid;grid-template-columns:repeat(4,auto)}
+  .season-popup .tabs button{justify-content:center;padding:10px 4px;font-size:15.5px}
+  .season-popup .tempo-peek-actions button{min-width:42px;height:42px;justify-content:center}
+  .season-popup .ex-composer{flex-wrap:wrap}
+  .season-popup .ex-composer input{flex:1 1 100%}
+  .season-popup .ex-composer button{flex:1;justify-content:center;height:42px}
+  .season-popup .create-tempo-foot button,.review-foot .primary{height:46px}
+  .create-tempo-foot .primary{flex:1;justify-content:center}
+  .w-md-editor-toolbar{flex-wrap:nowrap!important;gap:8px}
+  .w-md-editor-toolbar ul:first-child{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+  .w-md-editor-toolbar ul:last-child{flex:none}
+  .w-md-editor-toolbar li>button{height:34px;min-width:32px}
+  .md-preview .w-md-editor-toolbar ul:first-child>*{display:none}
+  .md-view{padding:0 6px;font:600 14px var(--serif)}
+  .w-md-editor-text-input,.w-md-editor-text-pre>code,.w-md-editor-text-pre{font-size:16px!important;line-height:1.5!important}
+}
+
+/* A phone on its side: one row of tools, a one-line title */
+@media (max-height:500px){
+  .garden-bar{flex-wrap:nowrap}
+  .garden-bar .map-toolbar-filters>input,.garden-bar .tag-filter{flex:1 1 90px}
+  .garden-bar .map-toolbar-filters>button,.garden-bar .garden-actions>button:not(.primary){flex:none}
+  .g3d-title{display:flex;justify-self:start;padding:4px 12px}
+  .g3d-title h1{font-size:15px}
+  .g3d-seasons{bottom:58px}
+  .g3d-beds{bottom:8px}
+  .g3d-beds button{height:38px}
+  .garden-bar .primary{bottom:54px}
+  .tabbar .nav-item{height:40px;flex-direction:row;gap:7px}
+  .garden{height:max(280px,calc(100dvh - 49px))}
+  .tempo-peek.season-popup{height:97dvh}
+  .season-popup .tempo-peek-head{padding-block:8px 0}
+}
+.garden-bar input:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+@media (max-width:860px),(max-height:500px){
+  .season-popup .stack{grid-template-columns:minmax(0,1fr)}
+  .tempo-detail .tempo-peek-titles .popup-meta{margin-right:-120px}
+}
+@media (max-height:500px){.tabbar .badge{position:static}}

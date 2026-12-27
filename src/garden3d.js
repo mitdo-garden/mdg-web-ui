@@ -237,15 +237,15 @@ function label(look, { name, when = '', meter = 0, thirsty = false, big = false 
 
 /* ---------- layout ---------- */
 
-/** Beds side by side in rows, about as wide as the view. */
-export function layoutBeds(beds) {
+/** Beds side by side in rows, about as wide as the view. `tall` is for an upright phone. */
+export function layoutBeds(beds, tall = false) {
   const plots = beds.map((bed) => {
-    const cols = Math.max(1, Math.ceil(Math.sqrt(bed.tempos.length * 1.7)))
+    const cols = Math.max(1, Math.ceil(Math.sqrt(bed.tempos.length * (tall ? 1.1 : 1.7))))
     const rows = Math.ceil(bed.tempos.length / cols)
     return { bed, cols, rows, w: Math.max(2, cols) * GAP + 0.4, d: rows * GAP + 0.5 }
   })
   const area = plots.reduce((sum, p) => sum + (p.w + SIDE) * (p.d + AISLE), 0)
-  const limit = Math.max(Math.sqrt(area * 1.9), ...plots.map((p) => p.w))
+  const limit = Math.max(Math.sqrt(area * (tall ? 0.62 : 1.9)), ...plots.map((p) => p.w))
   const lines = []
   for (const p of plots) {
     const line = lines[lines.length - 1]
@@ -316,6 +316,8 @@ export function createGarden(host, { onPick }) {
   let woods = null
   let life = null
   let overviewReach = 0
+  let tall = false
+  let drawn = null
 
   const geometryFor = (kind, level, thirst, variant) => {
     const key = `${kind}-${level}-${thirst}-${variant}`
@@ -431,7 +433,8 @@ export function createGarden(host, { onPick }) {
     content = new THREE.Group()
     scene.add(content)
     const before = plan.radius
-    plan = layoutBeds(beds)
+    drawn = [beds, dark, season]
+    plan = layoutBeds(beds, tall)
     const look = lookFor(season, dark)
     buildGround(look, dark)
 
@@ -592,10 +595,11 @@ export function createGarden(host, { onPick }) {
     const ridge = new THREE.Vector3(0, 3.3 * land.scale, land.cabin)
     let dist = 9
     for (; dist < 200; dist *= 1.05) {
-      eye.position.set(dist * 0.14, dist * 0.6, dist * 0.8)
+      if (tall) eye.position.set(dist * 0.06, dist * 0.72, dist * 0.69)
+      else eye.position.set(dist * 0.14, dist * 0.6, dist * 0.8)
       eye.lookAt(target)
       eye.updateMatrixWorld()
-      if (corners.every((c) => { const v = c.clone().project(eye); return Math.abs(v.x) < 0.95 && v.y < 0.62 && v.y > -0.82 }) && ridge.clone().project(eye).y < 0.97) break
+      if (corners.every((c) => { const v = c.clone().project(eye); return Math.abs(v.x) < 0.95 && v.y < (tall ? 0.5 : 0.62) && v.y > (tall ? -0.66 : -0.82) }) && ridge.clone().project(eye).y < (tall ? 0.62 : 0.97)) break
     }
     overviewReach = dist * 1.3
     controls.maxDistance = Math.max(plan.radius * 3.6 + 8, overviewReach)
@@ -665,12 +669,18 @@ export function createGarden(host, { onPick }) {
     renderer.setSize(w, h)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    // The phone was turned: plant the beds again for the new shape.
+    if (tall !== w / h < 0.8) {
+      tall = !tall
+      if (drawn) { placed = false; update(...drawn) }
+    }
     draw()
   })
   {
     const { clientWidth: w, clientHeight: h } = host
     renderer.setSize(w || 1, h || 1)
     camera.aspect = (w || 1) / (h || 1)
+    tall = camera.aspect < 0.8
     camera.updateProjectionMatrix()
   }
   resize.observe(host)
