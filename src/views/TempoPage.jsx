@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CopyPlus, Loader2, Sparkles, Trash2, X } from 'lucide-react'
+import Plant from '../components/Plant.jsx'
+import { flowerOf, groupBeds, hash, thirstOf } from '../beds.js'
 import { useStore } from '../store.jsx'
 import { tone, LEVELS, CHANNELS, MODES, generateExample, MAX_ENTITY_NAME, clampEntityName, scaleForName, nameLen } from '../lib.js'
 import { selectTempo } from '../selectors.js'
@@ -192,6 +194,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, t?.detailLoaded])
 
+  const bed = t && groupBeds(state.tempos).find((b) => b.tempos.some((x) => x.id === t.id))
   const shell = (title, body, actions = null, nav = null) => createPortal(
     <div
       className="tempo-peek-backdrop"
@@ -207,7 +210,8 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
         onSubmit={(e) => e.preventDefault()}
       >
         <div className="tempo-peek-head">
-          <div className="tempo-peek-titles">
+          <div className={`tempo-peek-titles${t ? ' has-plant' : ''}`}>
+            {t && <Plant kind={flowerOf(bed, t)} stage={t.confidence} thirst={thirstOf(t)} seed={hash(t.id)} />}
             <h2 id="tempo-detail-title">{title}</h2>
           </div>
           <div className="tempo-peek-actions">

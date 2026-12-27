@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Map, Bell, Flame, ChevronLeft, ChevronRight, Moon, Sun, LogOut } from 'lucide-react'
+import { Sprout, Bell, Flame, ChevronLeft, ChevronRight, Moon, Sun, LogOut } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { isDue, streak } from '../lib.js'
 import { useDarkMode } from '../theme.js'
@@ -7,7 +7,7 @@ import { logout, providerLabel } from '../auth.js'
 import { navSection, paths } from '../paths.js'
 
 const NAV = [
-  { to: paths.map, id: 'map', label: 'Tempo map', Icon: Map, end: true },
+  { to: paths.map, id: 'map', label: 'Garden', Icon: Sprout, end: true },
   { to: paths.track, id: 'track', label: 'Reminders', Icon: Bell },
 ]
 

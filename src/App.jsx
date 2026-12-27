@@ -4,7 +4,8 @@ import { onSessionExpired } from './api.js'
 import { useStore } from './store.jsx'
 import { clearMeCache, fetchMe } from './auth.js'
 import { loadGarden, tempoApiEnabled } from './tempoApi.js'
-import { backgroundLocation, entityPath, paths, screenPath } from './paths.js'
+import { backgroundLocation, entityPath, navSection, paths, screenPath } from './paths.js'
+import GardenScene from './components/GardenScene.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import LoginScreen from './views/LoginScreen.jsx'
 import MapView from './views/MapView.jsx'
@@ -16,25 +17,27 @@ function useOpenEntity() {
   const { state } = useStore()
   const navigate = useNavigate()
   const location = useLocation()
-  return (id) => {
+  return (id, tab) => {
     if (!id) return
     const onTempo = location.pathname.startsWith('/tempos')
     const from = onTempo ? screenPath(location) : location.pathname
     const background = onTempo
       ? (location.state?.background || { pathname: from, search: location.search || '', hash: '', state: null, key: 'bg' })
       : location
-    navigate({ pathname: entityPath(state, id), search: location.search }, { state: { from, background } })
+    navigate({ pathname: TEMPO_TABS.includes(tab) ? paths.tempoTab(id, tab) : entityPath(state, id), search: location.search }, { state: { from, background } })
   }
 }
 
 function Shell() {
   const [collapsed, setCollapsed] = useState(false)
   const open = useOpenEntity()
+  const section = navSection(useLocation().pathname, screenPath(useLocation()))
 
   return (
     <div className={`app ${collapsed ? 'collapsed' : ''}`}>
       <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
       <main className="main">
+        {section !== 'map' && <GardenScene className="app-scene" />}
         <Outlet context={{ open }} />
       </main>
     </div>

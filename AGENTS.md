@@ -29,14 +29,19 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** �
 
 ## Rules that the UI already enforces
 
-- The list shows tempos only. There is no map position.
-- Add a tempo by name. Delete sits on the row. Opening a tempo navigates to `/tempos/:id` and shows the detail popup over the current screen. Tabs are `/examples`, `/review`, and `/reminder` on that same popup. Do not place tempos by clicking a canvas.
+- The list is a garden and shows tempos only. There is no map position. Beds are computed in the browser from shared tags (`src/beds.js`): a tempo stands in the bed of its most shared tag, tags used once share the mixed border. Beds are never stored and are not collections.
+- A plant shows real data: growth stage is confidence, drooping is due, straw colour is overdue by more than a day. The flower kind only marks the topic. The garden is 3D only. Clicking a plant opens its detail popup directly, with no card in between. Positions are computed, never saved.
+- Add a tempo by name. Delete sits in the detail popup. Opening a tempo navigates to `/tempos/:id` and shows the detail popup over the current screen. Tabs are `/examples`, `/review`, and `/reminder` on that same popup. Do not place tempos by clicking a canvas.
 - Tags are lowercase tokens on tempos. The list filter searches tags with `GET /tags` as you type and shows each full name. The tag field on a tempo searches existing tags the same way and can add a new one. Replacing tags with `[]` must stick.
-- Confidence is the row color and the 1–5 control. Do not add a sentence that restates it.
+- Confidence is the growth stage, the meter color and the 1–5 control. Do not add a sentence that restates it.
 - Dark mode is the sidebar switch (`theme`: `light` | `dark` | `system`). Persist it. `system` follows the device until the user flips the switch.
 - Filters sit in one bar above the list. Review opens on `/review` over that list.
 
 Sort, the review session, tempo flip, and sidebar collapse stay in the browser. Do not add APIs for them.
+
+## Look
+
+The whole app shares the garden's colors: leaf green and sky by day, night garden with lamp yellow in dark mode. The 3D scene fills the garden page behind the toolbar; other pages stand on `GardenScene`. Take colors from the tokens in `src/styles.css` and `src/garden.css`. No beige paper texture.
 
 ## Layout
 
@@ -49,7 +54,15 @@ src/store.jsx         reducer + localStorage
 src/data.js           DEFAULT_SETTINGS + settleTempos (no seed garden)
 src/lib.js            schedule (SM-2-lite), labels
 src/theme.js          dark mode
-src/components/TempoMap.jsx    tempo list and delete
+src/beds.js           groups loaded tempos into beds by tag; flower per topic
+src/garden.css        garden and walk styles
+src/components/TempoMap.jsx    toolbar, 3D garden, create and walk
+src/components/Plant.jsx       SVG plant for the popup and the walk; colors shared with 3D
+src/components/GardenScene.jsx landscape behind the walk
+src/garden3d.js       three.js scene; layout, plants, camera, picking
+src/components/Garden3D.jsx    garden canvas, bed buttons, keyboard list; lazy-loaded so three.js stays out of the main bundle
+src/components/PlantList.jsx   plain list, only when 3D cannot start
+src/components/GardenWalk.jsx  full-screen walk for presenting tempos
 src/components/ReviewPanel.jsx review queue on the map screen
 src/views/LoginScreen.jsx      Google and GitHub sign-in
 src/views/MapView.jsx          tempo list, filters, review session on /review

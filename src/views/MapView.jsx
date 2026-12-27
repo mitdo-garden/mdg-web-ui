@@ -125,20 +125,20 @@ export default function MapView({ onOpen }) {
   return (
     <>
       <section className="map-pane">
-        <div className="map-toolbar">
-          <div className="map-toolbar-filters">{filters}</div>
-        </div>
-
         <TempoMap
           nodes={nodes}
           onOpen={onOpen}
           onCreate={() => setCreating(true)}
+          filters={filters}
           review={reviewButton}
+          total={total}
+          dueCount={query.trim() ? nodes.filter((n) => n.due <= Date.now()).length : selectedTagDueCount}
+          filtered={Boolean(query.trim() || tags.length || onlyDue)}
           creating={creating}
           onCloseCreate={() => setCreating(false)}
           loadMore={hasMore ? {
             busy: moreBusy || listBusy,
-            label: moreBusy ? 'Loading…' : `Load more (${tempoCount}/${total})`,
+            label: moreBusy ? 'Loading…' : 'Load more',
             onClick: onLoadMore,
           } : null}
         />

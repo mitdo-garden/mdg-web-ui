@@ -74,7 +74,9 @@ src/
   lib.js                   scheduling and labels
   styles.css               theme tokens (light/dark) and layout
   components/
-    TempoMap.jsx           tempo list
+    TempoMap.jsx           garden page: toolbar and 3D garden, one bed per shared tag
+    Plant.jsx              SVG plant: stage = confidence, droop = due
+    GardenWalk.jsx         full-screen walk for presenting
     ReviewPanel.jsx        inline review queue
     Sidebar.jsx, Burst.jsx
   views/

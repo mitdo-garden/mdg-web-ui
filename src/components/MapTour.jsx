@@ -12,34 +12,31 @@ const STEPS = [
     target: '[data-tour="map"]',
     focus: 'inset',
     focusSize: { w: 340, h: 240 },
-    title: 'Your tempos',
-    body: 'Cards for what you’re learning. Open a card to review it.',
+    title: 'Your garden',
+    body: 'Every plant is a tempo. It grows from sprout to bloom as you get surer of it, and droops when it is due. Drag to look around, click a plant to open it.',
     placement: 'bottom',
   },
   {
     id: 'create',
     target: '[data-tour="create"]',
     fallback: '[data-tour="map"]',
-    title: 'Create a tempo',
-    body: 'The first card on the left creates a tempo. Fill in the details, then save.',
+    title: 'Plant a tempo',
+    body: 'Add something you want to remember. Fill in the details, then save.',
     placement: 'bottom',
   },
   {
     id: 'tags',
-    target: '[data-tour="map"]',
-    focus: 'inset',
-    focusSize: { w: 320, h: 220 },
-    live: 'tempo',
-    title: 'Tags keep order',
-    body: 'Tag tempos in the detail popup, then filter the list by tag.',
-    placement: 'right',
-    demo: 'tags',
+    target: '.g3d-beds',
+    fallback: '[data-tour="map"]',
+    title: 'Tags make the beds',
+    body: 'Tempos that share a tag grow in one bed with their own flower. These buttons take you to a topic.',
+    placement: 'top',
   },
   {
     id: 'review',
     target: '[data-tour="review"]',
     fallback: '[data-tour="map"]',
-    title: 'Review when due',
+    title: 'Water when thirsty',
     body: 'Click Review. One tempo at a time: say it in your own words, flip the card, then rate it.',
     placement: 'right',
   },
@@ -87,48 +84,13 @@ function insetFocus(map, size = { w: 300, h: 220 }) {
   return { top, left, width: w, height: h, right: left + w, bottom: top + h }
 }
 
-function unionEls(els, pad = 28) {
-  const list = els.filter(Boolean)
-  if (!list.length) return null
-  let minL = Infinity
-  let minT = Infinity
-  let maxR = -Infinity
-  let maxB = -Infinity
-  for (const el of list) {
-    const r = el.getBoundingClientRect()
-    minL = Math.min(minL, r.left)
-    minT = Math.min(minT, r.top)
-    maxR = Math.max(maxR, r.right)
-    maxB = Math.max(maxB, r.bottom)
-  }
-  return {
-    left: minL - pad,
-    top: minT - pad,
-    width: maxR - minL + pad * 2,
-    height: maxB - minT + pad * 2,
-    right: maxR + pad,
-    bottom: maxB + pad,
-  }
-}
-
-function liveHole(kind) {
-  if (kind === 'tempo') {
-    return unionEls([...document.querySelectorAll('.tempo-board .tempo-card')].slice(0, 3), 12)
-  }
-  return null
-}
-
 function resolveHole(step) {
-  if (step.live) {
-    const live = liveHole(step.live)
-    if (live && live.width > 40 && live.height > 40) return { hole: live, showDemo: false }
-  }
   const base = measure(step.target, step.fallback)
-  if (!base) return { hole: null, showDemo: !!step.demo }
+  if (!base) return null
   if (step.focus === 'inset') {
-    return { hole: insetFocus(base, step.focusSize), showDemo: !!step.demo }
+    return insetFocus(base, step.focusSize)
   }
-  return { hole: base, showDemo: !!step.demo }
+  return base
 }
 
 function placeCard(hole, preferred, cardW = 292, cardH = 170) {
@@ -168,42 +130,10 @@ function placeCard(hole, preferred, cardW = 292, cardH = 170) {
   }
 }
 
-function DemoLayer({ demo, hole }) {
-  if (!demo || !hole) return null
-  const style = {
-    position: 'fixed',
-    top: hole.top,
-    left: hole.left,
-    width: hole.width,
-    height: hole.height,
-    pointerEvents: 'none',
-    zIndex: 10002,
-    overflow: 'hidden',
-  }
-
-  if (demo === 'tags') {
-    return (
-      <div className="tour-demo" style={style} aria-hidden>
-        <div className="tour-demo-bub tempo" style={{ left: '36%', top: '48%' }}>
-          <i /><span>DNS</span>
-        </div>
-        <div className="tour-demo-tags">
-          <span>naming</span>
-          <span>networks</span>
-        </div>
-        <div className="tour-demo-caption">Filter by tag · skip the filing cabinet</div>
-      </div>
-    )
-  }
-
-  return null
-}
-
 /** Spotlight coach-marks focused on real map UI regions. */
 export default function MapTour({ open, onDone }) {
   const [step, setStep] = useState(0)
   const [hole, setHole] = useState(null)
-  const [showDemo, setShowDemo] = useState(false)
 
   const current = STEPS[step] || STEPS[0]
   const last = step >= STEPS.length - 1
@@ -226,9 +156,7 @@ export default function MapTour({ open, onDone }) {
   const refresh = useCallback(() => {
     const s = STEPS[step]
     if (!s) return
-    const resolved = resolveHole(s)
-    setHole(resolved.hole)
-    setShowDemo(resolved.showDemo)
+    setHole(resolveHole(s))
   }, [step])
 
   useLayoutEffect(() => {
@@ -280,8 +208,6 @@ export default function MapTour({ open, onDone }) {
         />
       )}
 
-      {showDemo && <DemoLayer demo={current.demo} hole={hole} />}
-
       <div
         className="tour-card"
         style={{ left: card.left, top: card.top, width: card.width }}
@@ -302,7 +228,7 @@ export default function MapTour({ open, onDone }) {
             <button type="button" onClick={() => setStep((s) => s - 1)}>Back</button>
           )}
           <button type="button" className="primary" onClick={next}>
-            {last ? 'Chart ahoy' : 'Next'}
+            {last ? 'Start growing' : 'Next'}
           </button>
         </div>
       </div>

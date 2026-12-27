@@ -8,6 +8,7 @@ import { applyTheme, savedTheme } from './theme.js'
 import '@uiw/react-md-editor/markdown-editor.css'
 import '@uiw/react-markdown-preview/markdown.css'
 import './styles.css'
+import './garden.css'
 
 applyTheme(savedTheme())
 
