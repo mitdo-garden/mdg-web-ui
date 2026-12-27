@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Github, Moon, Sun } from 'lucide-react'
+import { Github, Moon, Sprout, Sun } from 'lucide-react'
 import { useDarkMode } from '../theme.js'
 import { AUTH_ERRORS, startGithub, startGoogle } from '../auth.js'
 import LoginGarden from '../components/LoginGarden.jsx'
-import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
 import SeasonPicker from '../components/SeasonPicker.jsx'
 
 function GoogleMark() {
@@ -50,17 +49,14 @@ export default function LoginScreen({ waiting = false }) {
         onClick={toggle}
         aria-pressed={dark}
         aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+        title={dark ? 'Light mode' : 'Dark mode'}
       >
-        {dark ? <Sun size={15} aria-hidden /> : <Moon size={15} aria-hidden />}
-        {dark ? 'Light mode' : 'Dark mode'}
+        {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
       </button>
       <section className="login-card" aria-labelledby="login-title">
-        <Garland />
-        <SeasonBand>
-          <div className="logo">Mitdo</div>
-          <h1 id="login-title">Sign In</h1>
-        </SeasonBand>
-        <p className="muted">Access your garden with this account.</p>
+        <div className="logo"><Sprout size={22} aria-hidden /> Mitdo</div>
+        <h1 id="login-title">Sign in to your garden</h1>
+        <p className="muted">Use your Google or GitHub account.</p>
         {error && <p className="login-error" role="alert">{error}</p>}
         <button type="button" className="auth-btn" disabled={!!pending} onClick={() => signIn('google')}>
           <GoogleMark /> Continue with Google

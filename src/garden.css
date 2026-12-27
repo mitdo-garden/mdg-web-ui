@@ -310,71 +310,72 @@
 }
 @media (max-height:500px){.tabbar .badge{position:static}}
 
-/* ===== Sign-in: the card stands in the season's garden ===== */
-:root{--crown-a:#4a8f45;--crown-b:#93c265;--crown-c:#6fae50;--needle:#2f6b4a;--night:#122a33}
-[data-season="summer"]{--crown-a:#2f7a40;--crown-b:#84b94f;--crown-c:#4f9a45;--needle:#1f5f47}
-[data-season="autumn"]{--crown-a:#d63c2e;--crown-b:#f2b82f;--crown-c:#b3272b;--needle:#3b6d50}
-[data-season="winter"]{--crown-a:#5f9080;--crown-b:#7da596;--crown-c:#4c7d6d;--needle:#35695a;--night:#24405f}
-.login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:76px 20px 84px;background:var(--sky-1)}
+/* ===== Sign-in: a plain card over the season's landscape ===== */
+:root{--crown-a:#4d8049;--crown-b:#86a95f;--crown-c:#67945a;--needle:#2f5d49;--night:#13282f;--bloom-a:#f7f5ea;--bloom-b:#dba0b2;--bloom-c:#8f9fd0;--grass:#3c6b3b}
+[data-season="summer"]{--crown-a:#356b40;--crown-b:#6f9a4d;--crown-c:#4c8146;--needle:#25533f;--bloom-a:#f7f5ea;--bloom-b:#e3b94a;--bloom-c:#c9604a;--grass:#34683a}
+[data-season="autumn"]{--crown-a:#b5402f;--crown-b:#dda53a;--crown-c:#933030;--needle:#3f5f4c;--bloom-a:#e2c078;--bloom-b:#c4743a;--bloom-c:#a5473a;--grass:#7b7a42}
+[data-season="winter"]{--crown-a:#6d8f88;--crown-b:#86a29c;--crown-c:#5b7d77;--needle:#3f665d;--night:#24405f;--grass:#a9a58f}
+.login{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:72px 20px;background:var(--sky-1)}
 .login-garden{position:fixed;inset:0;z-index:-1;overflow:hidden}
 .login-garden>svg{display:block;width:100%;height:100%}
 .login-garden .season-air{position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size}
+.login-garden .season-air i{scale:.7}
 .login-garden .crown-a{fill:var(--crown-a)}.login-garden .crown-b{fill:var(--crown-b)}.login-garden .crown-c{fill:var(--crown-c)}.login-garden .needle{fill:var(--needle)}
-.login-garden .lit{fill:#fff;opacity:.2}.login-garden .shade{fill:#10231f;opacity:.16}
+.login-garden .shade{fill:#10231f;opacity:.17}
 .login-garden .snow{display:none;fill:#f8fbfe}
 [data-season="winter"] .login-garden .snow{display:block}
-.login-soil{fill:var(--soil)}
-[data-season="winter"] .login-soil{fill:#fff}
-[data-theme="dark"] .login-garden .crown-a{fill:color-mix(in srgb,var(--crown-a) 42%,var(--night))}
-[data-theme="dark"] .login-garden .crown-b{fill:color-mix(in srgb,var(--crown-b) 42%,var(--night))}
-[data-theme="dark"] .login-garden .crown-c{fill:color-mix(in srgb,var(--crown-c) 42%,var(--night))}
-[data-theme="dark"] .login-garden .needle{fill:color-mix(in srgb,var(--needle) 42%,var(--night))}
+.login-garden{--glow:color-mix(in srgb,var(--sun) 28%,#fffdf6)}
+.ridge-1{fill:color-mix(in srgb,var(--hill-1) 34%,var(--sky-1))}
+.ridge-2{fill:color-mix(in srgb,var(--hill-1) 66%,var(--sky-1))}
+.trees-far{opacity:.55}.trees-mid{opacity:.88}
+.grass-1{fill:color-mix(in srgb,var(--grass) 62%,var(--hill-3))}.grass-2{fill:color-mix(in srgb,var(--grass) 88%,var(--hill-3))}.grass-3{fill:color-mix(in srgb,var(--grass) 82%,#10231f)}
+[data-season="winter"] .grass-3{fill:color-mix(in srgb,var(--grass) 70%,var(--hill-3))}
+.bloom-a{fill:var(--bloom-a)}.bloom-b{fill:var(--bloom-b)}.bloom-c{fill:var(--bloom-c)}
+[data-theme="dark"] .login-garden .crown-a{fill:color-mix(in srgb,var(--crown-a) 38%,var(--night))}
+[data-theme="dark"] .login-garden .crown-b{fill:color-mix(in srgb,var(--crown-b) 38%,var(--night))}
+[data-theme="dark"] .login-garden .crown-c{fill:color-mix(in srgb,var(--crown-c) 38%,var(--night))}
+[data-theme="dark"] .login-garden .needle{fill:color-mix(in srgb,var(--needle) 38%,var(--night))}
 [data-theme="dark"] .login-garden .snow{fill:#93a9ca}
-[data-theme="dark"][data-season="winter"] .login-soil{fill:#7e94b6}
-[data-theme="dark"] .login-bed{filter:brightness(.66)}
-.login-sun{transform:translate(1230px,150px)}
-.login-cabin{transform:translate(1262px,606px) scale(1.75)}
-.login-path{transform:translate(1262px,600px)}
-.login-theme{position:fixed;top:16px;right:16px;color:var(--text);background:var(--plate)}
-.login-card{position:relative;width:min(400px,100%);border-radius:18px;padding-bottom:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 18px 50px rgba(16,24,20,.32)}
-.login-card>:not(.season-band,.garland){margin:0 26px}
-.login-card .season-band{padding:22px 26px 14px;margin-bottom:4px;border-radius:18px 18px 0 0}
-.login-card .logo{padding:0;color:var(--text2)}
-.login-card h1{font-size:32px;line-height:1.2;letter-spacing:-.4px}
-.login-error{padding:9px 12px;border-radius:var(--radius);background:var(--redbg);color:var(--red)}
-.auth-btn{justify-content:center;padding:12px 14px;background:var(--panel);font-weight:600}
-.auth-btn:hover:not(:disabled){border-color:var(--accent);background:var(--accentbg)}
+[data-theme="dark"] .login-meadow{filter:brightness(.5)}
+[data-theme="dark"] .login-glow{opacity:.35}
+.login-cabin{transform:translate(1196px,574px) scale(.95)}
+.login-path{transform:translate(1196px,572px)}
+.login-theme{position:fixed;top:20px;right:20px;width:44px;height:44px;padding:0;justify-content:center;color:var(--text);background:var(--plate)}
+.login-card{width:min(400px,100%);padding:36px 36px 38px;border-radius:14px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(16,24,20,.12),0 20px 48px rgba(16,24,20,.22)}
+.login-card .logo{display:flex;align-items:center;gap:8px;padding:0;color:var(--accent)}
+.login-card h1{margin:26px 0 4px;font-size:27px;line-height:1.25;letter-spacing:-.3px}
+.login-card p{margin:0}
+.login-card .auth-btn{margin-top:12px}
+.login-card .muted+.auth-btn{margin-top:26px}
+.login-card .login-error{margin-top:18px;padding:9px 12px;border-radius:var(--radius);background:var(--redbg);color:var(--red)}
+.login-error+.auth-btn{margin-top:18px}
+.auth-btn{gap:10px;justify-content:center;min-height:46px;padding:10px 14px;border-width:1px;background:var(--paper);font-weight:600}
+.auth-btn:hover:not(:disabled){border-color:var(--accent);background:var(--panel)}
 .login :is(.auth-btn,.login-theme):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.login .g3d-seasons{position:fixed;bottom:20px}
+.login .g3d-seasons{position:fixed;left:20px;bottom:20px}
 @media (prefers-reduced-motion:no-preference){
-  .login-bed .plant-sway{animation:sway 5s ease-in-out infinite alternate}
-  .login-bed .plant:nth-child(3n) .plant-sway{animation-duration:6.4s;animation-delay:-2s}
-  .login-bed .plant:nth-child(3n+1) .plant-sway{animation-duration:4.4s;animation-delay:-3s}
-  .login-clouds{animation:drift 60s ease-in-out infinite alternate}
-  .login-smoke circle{opacity:0;animation:smoke 6s linear infinite}
-  .login-smoke circle:nth-child(2){animation-delay:-2s}
-  .login-smoke circle:nth-child(3){animation-delay:-4s}
+  .grass-1,.grass-3{transform-box:fill-box;transform-origin:50% 100%;animation:sway 7s ease-in-out infinite alternate}
+  .grass-3{animation-duration:5.600s;animation-direction:alternate-reverse}
 }
-@media (prefers-reduced-motion:reduce){.login-smoke{display:none}}
-@keyframes sway{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
-@keyframes drift{from{transform:translateX(-50px)}to{transform:translateX(70px)}}
-@keyframes smoke{0%{opacity:0}12%{opacity:.6}to{opacity:0;transform:translate(16px,-56px)}}
+@keyframes sway{from{transform:skewX(-1.2deg)}to{transform:skewX(1.2deg)}}
 
-/* Upright: the landscape rises above the card, the flowers stay below it */
+/* Upright: the landscape rises above the card, the meadow stays below it */
 @media (max-aspect-ratio:4/5){
-  .login{align-items:flex-end;padding:0 16px max(118px,17dvh)}
-  .login-land{transform:translateY(-250px)}
-  .login-sun{transform:translate(690px,120px) scale(.7)}
-  .login-cabin{transform:translate(880px,578px) scale(1.25)}
-  .login-path{transform:translate(880px,574px)}
-  .login .g3d-seasons{left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%)}
+  .login{align-items:flex-end;padding:0 16px max(112px,16dvh)}
+  .login-land{transform:translateY(-240px)}
+  .login-field{transform:translateY(-20px)}
+  .login-cabin{transform:translate(900px,566px) scale(.95)}
+  .login-path{transform:translate(900px,564px)}
+  .login-card{padding:28px 26px 30px}
+  .login .g3d-seasons{left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%)}
 }
 /* A phone on its side: seasons stand in a column beside the card */
 @media (max-height:500px) and (min-aspect-ratio:4/5){
-  .login{padding:44px 72px 12px}
+  .login{padding:14px 76px}
   .login .g3d-seasons{flex-direction:column;left:12px;bottom:12px}
-  .login-card{gap:8px;padding-bottom:14px}
-  .login-card .season-band{padding:10px 26px 6px}
-  .login-card h1{font-size:25px}
-  .auth-btn{padding-block:9px}
+  .login-theme{top:12px;right:12px}
+  .login-card{padding:20px 28px 22px}
+  .login-card h1{margin-top:10px;font-size:23px}
+  .login-card .muted+.auth-btn,.login-card .login-error,.login-error+.auth-btn{margin-top:12px}
+  .login-card .auth-btn{margin-top:10px}
 }
