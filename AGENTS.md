@@ -63,6 +63,7 @@ src/components/TempoMap.jsx    toolbar, 3D garden, create and walk
 src/components/Plant.jsx       SVG plant for the popup and the walk; colors shared with 3D
 src/components/GardenScene.jsx landscape behind the walk
 src/components/LoginGarden.jsx landscape behind sign-in and the loading screens, by season
+src/components/MediaGallery.jsx attachments: pictures, video, sound, files, full view and upload
 src/components/SeasonPicker.jsx season choice in the garden and on sign-in
 src/components/SeasonFrame.jsx season trim and coloured top band of the create, detail and review popups
 src/components/GrowthPicker.jsx confidence 1–5 as growth stages

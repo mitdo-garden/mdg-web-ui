@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, Paperclip, Trash2, X } from 'lucide-react'
 import { tempoURL } from '../config.js'
 import { MAX_UPLOAD_BYTES, MEDIA_KINDS, UPLOAD_ACCEPT, validateAnyUploadFile, youtubeId } from '../lib.js'
 
@@ -11,21 +11,43 @@ function groupsOf(items = []) {
   }))
 }
 
+const srcOf = (item, tempoId) => resolveUploadURL(item, tempoId) || resolveMediaURL(item?.url)
+const nameOf = (item, fallback) => item.title || item.fileName || fallback
+
+function sizeLabel(bytes) {
+  const n = Number(bytes)
+  if (!(n > 0)) return ''
+  return n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`
+}
+
+/** Says so when a file does not load, instead of leaving an empty frame. */
+function Missing({ what, onRetry }) {
+  return (
+    <div className="media-missing">
+      <ImageOff size={20} aria-hidden />
+      <span>This {what} didn’t load.</span>
+      <button type="button" onClick={onRetry}>Try again</button>
+    </div>
+  )
+}
+
 function Video({ item, tempoId }) {
-  const mediaURL = resolveMediaURL(item.url)
-  const url = resolveUploadURL(item, tempoId) || mediaURL
+  const [failed, setFailed] = useState(false)
+  const url = srcOf(item, tempoId)
   const yt = youtubeId(url)
   if (yt) {
     return (
       <iframe
         src={`https://www.youtube-nocookie.com/embed/${yt}`}
         title={item.title || 'Video'}
+        loading="lazy"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
       />
     )
   }
-  return <video src={url} controls preload="metadata" />
+  if (failed) return <Missing what="video" onRetry={() => setFailed(false)} />
+  return <video src={url} controls playsInline preload="metadata" aria-label={nameOf(item, 'Video')} onError={() => setFailed(true)} />
 }
 
 function extractProtectedMediaPath(url) {
@@ -56,16 +78,11 @@ function resolveUploadURL(item, tempoId) {
   return tempoURL(`/tempos/${encodeURIComponent(tID)}/media/${encodeURIComponent(mediaId)}/file`)
 }
 
-function SecureImage({ item, alt = '', tempoId = '' }) {
-  const src = resolveUploadURL(item, tempoId) || resolveMediaURL(item?.url)
-  return <img src={src} alt={alt} />
-}
-
 function RemoveButton({ item, onRemove }) {
   if (!onRemove) return null
   return (
-    <button type="button" className="ghost" aria-label={`Remove ${item.title || item.kind}`} onClick={() => onRemove(item.id)}>
-      <Trash2 size={14} aria-hidden />
+    <button type="button" className="ghost media-remove" title="Remove" aria-label={`Remove ${nameOf(item, item.kind)}`} onClick={() => onRemove(item.id)}>
+      <Trash2 size={16} aria-hidden />
     </button>
   )
 }
@@ -74,8 +91,14 @@ function Lightbox({ items, index, onClose, onIndex, tempoId }) {
   const closeRef = useRef(null)
   const item = items[index]
 
+  // Keyboard users return to the picture they opened. After a click nothing is focused, so the review's keys work again.
   useEffect(() => {
+    const before = document.activeElement?.matches(':focus-visible') ? document.activeElement : null
     closeRef.current?.focus()
+    return () => before?.focus?.({ preventScroll: true })
+  }, [])
+
+  useEffect(() => {
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e) => {
@@ -106,8 +129,8 @@ function Lightbox({ items, index, onClose, onIndex, tempoId }) {
   if (!item) return null
 
   return createPortal(
-    <div className="lightbox" role="dialog" aria-modal="true" aria-label={item.title || 'Image'} onClick={onClose}>
-      <button ref={closeRef} type="button" className="lightbox-close" aria-label="Close" onClick={onClose}><X size={18} aria-hidden /></button>
+    <div className="lightbox" role="dialog" aria-modal="true" aria-label={nameOf(item, 'Image')} onClick={(e) => { e.stopPropagation(); onClose() }}>
+      <button ref={closeRef} type="button" className="lightbox-close" aria-label="Close" onClick={(e) => { e.stopPropagation(); onClose() }}><X size={22} aria-hidden /></button>
       {items.length > 1 && (
         <button
           type="button"
@@ -119,8 +142,12 @@ function Lightbox({ items, index, onClose, onIndex, tempoId }) {
         </button>
       )}
       <figure onClick={(e) => e.stopPropagation()}>
-        <SecureImage item={item} tempoId={tempoId} alt={item.title || 'Image'} />
-        {item.title && <figcaption>{item.title}{items.length > 1 ? ` · ${index + 1} / ${items.length}` : ''}</figcaption>}
+        <img key={item.id} src={srcOf(item, tempoId)} alt={nameOf(item, 'Image')} />
+        <figcaption>
+          <span>{nameOf(item, 'Image')}</span>
+          {items.length > 1 && <span>{index + 1} of {items.length}</span>}
+          <a href={srcOf(item, tempoId)} target="_blank" rel="noreferrer">Open original <ExternalLink size={14} aria-hidden /></a>
+        </figcaption>
       </figure>
       {items.length > 1 && (
         <button
@@ -137,6 +164,31 @@ function Lightbox({ items, index, onClose, onIndex, tempoId }) {
   )
 }
 
+/** One picture in its own proportions. `--r` is width / height, kept within reason so a long screenshot stays in the row. */
+function Shot({ item, tempoId, onOpen, onRemove }) {
+  const [ratio, setRatio] = useState(4 / 3)
+  const [failed, setFailed] = useState(false)
+  const name = nameOf(item, 'Image')
+  return (
+    <figure className="media-shot" style={{ '--r': Math.min(2.4, Math.max(0.62, ratio)) }}>
+      {failed ? <Missing what="image" onRetry={() => setFailed(false)} /> : (
+        <button type="button" className="media-open" aria-label={`View ${name} larger`} onClick={onOpen}>
+          <img
+            src={srcOf(item, tempoId)}
+            alt=""
+            onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w && h) setRatio(w / h) }}
+            onError={() => setFailed(true)}
+          />
+        </button>
+      )}
+      <figcaption>
+        <span title={name}>{name}</span>
+        <RemoveButton item={item} onRemove={onRemove} />
+      </figcaption>
+    </figure>
+  )
+}
+
 function ImageShelf({ items, onRemove, tempoId }) {
   const [openId, setOpenId] = useState(null)
   const index = items.findIndex((m) => m.id === openId)
@@ -144,17 +196,7 @@ function ImageShelf({ items, onRemove, tempoId }) {
   return (
     <>
       <div className="media-images">
-        {items.map((m) => (
-          <figure key={m.id} className="media-shot">
-            <button type="button" className="media-open" aria-label={`View ${m.title || 'image'} larger`} onClick={() => setOpenId(m.id)}>
-              <SecureImage item={m} tempoId={tempoId} alt="" />
-            </button>
-            <figcaption>
-              <span>{m.title || 'Image'}</span>
-              <RemoveButton item={m} onRemove={onRemove} />
-            </figcaption>
-          </figure>
-        ))}
+        {items.map((m) => <Shot key={m.id} item={m} tempoId={tempoId} onOpen={() => setOpenId(m.id)} onRemove={onRemove} />)}
       </div>
       {index >= 0 && (
         <Lightbox
@@ -169,109 +211,87 @@ function ImageShelf({ items, onRemove, tempoId }) {
   )
 }
 
-function Clip({ item, onRemove, children, typeLabel = '' }) {
-  return (
-    <div className="media-clip">
-      <div className="media-clip-head">
-        <span>{item.title || (item.kind === 'audio' ? 'Sound' : 'Video')}</span>
-        {typeLabel && <i className="media-kind">{typeLabel}</i>}
-        <RemoveButton item={item} onRemove={onRemove} />
-      </div>
-      {children}
-    </div>
-  )
+function VideoShelf({ items, onRemove, tempoId }) {
+  return items.map((m) => (
+    <figure key={m.id} className="media-video">
+      <Video item={m} tempoId={tempoId} />
+      <figcaption>
+        <span>{nameOf(m, 'Video')}</span>
+        <RemoveButton item={m} onRemove={onRemove} />
+      </figcaption>
+    </figure>
+  ))
 }
 
 function SoundShelf({ items, onRemove, tempoId }) {
   return items.map((m) => (
-    <Clip key={m.id} item={m} onRemove={onRemove} typeLabel="Audio">
-      <audio src={resolveUploadURL(m, tempoId) || resolveMediaURL(m.url)} controls preload="metadata" />
-    </Clip>
+    <div key={m.id} className="media-row media-sound">
+      <span className="media-name">{nameOf(m, 'Sound')}</span>
+      <RemoveButton item={m} onRemove={onRemove} />
+      <audio src={srcOf(m, tempoId)} controls preload="metadata" aria-label={nameOf(m, 'Sound')} />
+    </div>
   ))
 }
 
 function FileShelf({ items, onRemove, tempoId }) {
-  return items.map((item) => (
-    <Clip key={item.id} item={item} onRemove={onRemove} typeLabel="File">
-      <a href={resolveUploadURL(item, tempoId) || resolveMediaURL(item.url)} target="_blank" rel="noreferrer" className="media-file-link">
-        {item.fileName || item.title || 'Open file'}
-      </a>
-      {Number(item.sizeBytes) > 0 && (
-        <div className="xs faint media-file-size">
-          {(Number(item.sizeBytes) / 1024).toFixed(1)} KB
-        </div>
-      )}
-    </Clip>
-  ))
-}
-
-function VideoShelf({ items, onRemove, oneAtATime, tempoId }) {
-  const [picked, setPicked] = useState(items[0]?.id)
-  if (oneAtATime && items.length > 1) {
-    const current = items.find((m) => m.id === picked) || items[0]
+  return items.map((m) => {
+    const ext = /\.([a-z0-9]{1,5})$/i.exec(m.fileName || m.title || '')?.[1] || 'file'
     return (
-      <>
-        <div className="media-pick" role="tablist" aria-label="Videos">
-          {items.map((m, i) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={m.id === current.id}
-              className={m.id === current.id ? 'on' : ''}
-              onClick={() => setPicked(m.id)}
-            >
-              {m.title || `Video ${i + 1}`}
-            </button>
-          ))}
-        </div>
-        <div className="media-clip">
-          <Video item={current} tempoId={tempoId} />
-        </div>
-      </>
+      <div key={m.id} className="media-row">
+        <a href={srcOf(m, tempoId)} target="_blank" rel="noreferrer" className="media-file">
+          <b className="media-ext" aria-hidden>{ext}</b>
+          <span className="media-name">{nameOf(m, 'File')}<small>{sizeLabel(m.sizeBytes)}</small></span>
+          <ExternalLink size={16} aria-hidden />
+        </a>
+        <RemoveButton item={m} onRemove={onRemove} />
+      </div>
     )
-  }
-  return items.map((m) => (
-    <Clip key={m.id} item={m} onRemove={onRemove}>
-      <Video item={m} tempoId={tempoId} />
-    </Clip>
-  ))
+  })
 }
 
-function Shelf({ kind, items, onRemove, oneAtATime, tempoId }) {
-  if (!items.length) return <p className="sm faint media-empty">No {kind.plural.toLowerCase()} yet.</p>
-  if (kind.id === 'image') return <ImageShelf items={items} onRemove={onRemove} tempoId={tempoId} />
-  if (kind.id === 'audio') return <SoundShelf items={items} onRemove={onRemove} tempoId={tempoId} />
-  if (kind.id === 'file') return <FileShelf items={items} onRemove={onRemove} tempoId={tempoId} />
-  return <VideoShelf items={items} onRemove={onRemove} oneAtATime={oneAtATime} tempoId={tempoId} />
-}
+const SHELVES = { image: ImageShelf, video: VideoShelf, audio: SoundShelf, file: FileShelf }
 
+/** Choose a file or drop one. `onAdd` answers false when the upload did not go through. */
 function UploadForm({ onAdd }) {
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [over, setOver] = useState(false)
 
-  const onFile = (e) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  const add = async (file) => {
+    if (!file || busy) return
     const checked = validateAnyUploadFile(file)
     if (!checked.ok) {
       setErr(checked.error)
       return
     }
-    onAdd({ kind: checked.kind, file, title: file.name })
     setErr('')
+    setBusy(true)
+    const saved = await onAdd({ kind: checked.kind, file, title: file.name })
+    setBusy(false)
+    if (saved === false) setErr(`${file.name} was not uploaded. Try again.`)
   }
 
   return (
     <div className="media-add">
-      <label className="ghost" style={{ cursor: 'pointer' }}>
-        Upload attachment
-        <input type="file" accept={UPLOAD_ACCEPT} hidden onChange={onFile} aria-label="Upload attachment" />
+      <label
+        className={over ? 'over' : ''}
+        aria-busy={busy || undefined}
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files?.[0]) }}
+      >
+        <Paperclip size={18} aria-hidden />
+        <span><b>{busy ? 'Uploading…' : 'Add an attachment'}</b> Image, video, sound or document, up to {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB</span>
+        <input
+          type="file"
+          className="sr-only"
+          accept={UPLOAD_ACCEPT}
+          disabled={busy}
+          onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; add(file) }}
+          aria-label="Add an attachment"
+        />
       </label>
-      {err && <div className="xs" style={{ color: 'var(--red)' }}>{err}</div>}
-      <div className="xs faint">
-        Uploads stay under {Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))} MB.
-      </div>
+      {err && <p className="media-error" role="alert">{err}</p>}
     </div>
   )
 }
@@ -289,31 +309,18 @@ export function MediaHints({ items = [] }) {
   )
 }
 
+/** A tempo's attachments: pictures first and large, then video, sound and files. */
 export default function MediaGallery({ items = [], mode = 'view', onAdd, onRemove, tempoId = '' }) {
   const editing = mode === 'edit'
-  const groups = groupsOf(items)
-  const visible = groups.filter((g) => g.items.length)
-  if (!editing && !visible.length) return null
+  if (!editing && !items?.length) return null
 
   return (
-    <div className={`media-board ${editing ? '' : 'media-compact'}`}>
-      {visible.map((group) => (
-        <section key={group.id} className="media-section">
-          <div className="media-section-head">
-            <h3>{group.plural}</h3>
-            <span className="media-count">{group.items.length}</span>
-          </div>
-          <Shelf kind={group} items={group.items} onRemove={onRemove} oneAtATime={false} tempoId={tempoId} />
-        </section>
-      ))}
-      {editing && (
-        <section className="media-section media-upload-panel">
-          <div className="media-section-head">
-            <h3>Add attachments</h3>
-          </div>
-          <UploadForm onAdd={onAdd} />
-        </section>
-      )}
+    <div className="media-board">
+      {Object.entries(SHELVES).map(([kind, Shelf]) => {
+        const list = (items || []).filter((m) => m.kind === kind)
+        return list.length > 0 && <Shelf key={kind} items={list} onRemove={onRemove} tempoId={tempoId} />
+      })}
+      {editing && <UploadForm onAdd={onAdd} />}
     </div>
   )
 }

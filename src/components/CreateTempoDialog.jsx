@@ -443,7 +443,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                 </section>
 
                 <section className="card">
-                  <h2>Media ({media.length})</h2>
+                  <h2>Attachments{media.length > 0 && ` (${media.length})`}</h2>
                   <MediaGallery
                     mode="edit"
                     items={media}

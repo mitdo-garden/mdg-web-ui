@@ -396,6 +396,8 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
     } else if (tempoApiEnabled() && item.url && !String(item.url).startsWith('data:')) {
       media = await tryTempo(() => postMedia(t.id, item))
     }
+    // The upload failed: say so instead of showing an attachment that is not there.
+    if (tempoApiEnabled() && item.file && !media) return false
     dispatch({
       type: 'addMedia',
       id: t.id,
@@ -413,7 +415,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
   const onRemoveMedia = async (mediaId) => {
     const item = (t.media || []).find((m) => m.id === mediaId)
     const ok = await confirm({
-      title: 'Remove this media?',
+      title: 'Remove this attachment?',
       message: item?.title ? `“${item.title}”` : 'This can’t be undone.',
       confirmLabel: 'Remove',
     })
@@ -568,7 +570,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
       </section>
 
       <section className="card tempo-media-card">
-        <h2>Media ({(t.media || []).length})</h2>
+        <h2>Attachments{t.media?.length > 0 && ` (${t.media.length})`}</h2>
         <MediaGallery
           key={t.id}
           mode="edit"

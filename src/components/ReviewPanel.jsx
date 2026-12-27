@@ -392,7 +392,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
 
           {s.flip && ready && (t.media || []).length > 0 && (
             <section className="review-media-card">
-              <h2>On this tempo</h2>
+              <h2>Attachments</h2>
               <MediaGallery key={t.id} items={t.media} tempoId={t.id} />
             </section>
           )}

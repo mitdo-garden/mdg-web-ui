@@ -310,6 +310,62 @@
 }
 @media (max-height:500px){.tabbar .badge{position:static}}
 
+/* ===== Attachments: rows of pictures at one height, each in its own proportions ===== */
+.media-board{display:flex;flex-direction:column;gap:14px}
+.media-images{display:flex;flex-wrap:wrap;gap:12px}
+.media-shot{margin:0;min-width:0;flex:var(--r) 1 calc(var(--r)*190px);max-width:calc(var(--r)*300px)}
+.media-shot:only-child{flex:0 1 calc(var(--r)*440px);max-width:100%}
+.media-open{display:block;width:100%;aspect-ratio:var(--r);padding:0;overflow:hidden;border:1px solid var(--line);background:var(--panel2);cursor:zoom-in}
+.media-open:hover{border-color:var(--accent);background:var(--panel2)}
+.media-open img{display:block;width:100%;height:100%;object-fit:contain}
+.media-board figcaption{display:flex;align-items:center;gap:6px;min-height:34px;font-size:14px;color:var(--text2)}
+.media-board figcaption span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.media-remove{flex:none;width:34px;height:34px;padding:0;justify-content:center;color:var(--text3)}
+.media-remove:hover{color:var(--red)}
+.media-video{margin:0}
+.media-video :is(video,iframe){display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:var(--radius);background:#000}
+.media-missing{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;aspect-ratio:var(--r,16/9);padding:12px;border:1px dashed var(--line2);border-radius:var(--radius);color:var(--text2);font-size:14px;text-align:center}
+.media-missing button{padding:4px 12px;font-size:14px}
+:is(.media-video,.media-shot) .media-missing{aspect-ratio:auto}
+.media-row{display:flex;align-items:center;gap:6px;padding:0 6px 0 0;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.media-row:has(.media-file:hover){border-color:var(--accent)}
+.media-name{flex:1;min-width:0;font-weight:500;overflow-wrap:anywhere}
+.media-file{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 6px 10px 10px;color:var(--text);line-height:1.35;text-decoration:none}
+.media-file svg{flex:none;color:var(--text3)}
+.media-ext{flex:none;min-width:46px;padding:9px 6px;border-radius:6px;background:var(--accentbg);color:var(--accent);font-size:12px;line-height:1.2;text-align:center;text-transform:uppercase}
+.media-name small{display:block;color:var(--text2);font-size:13.5px;font-weight:400}
+.media-sound{flex-wrap:wrap;gap:2px 6px;padding:8px 6px 10px 14px}
+.media-sound audio{flex:1 0 100%;width:100%;height:40px;padding-right:8px}
+[data-theme="dark"] .media-sound audio{color-scheme:dark}
+.media-add label{position:relative;display:flex;align-items:center;gap:12px;padding:14px 16px;border:1.5px dashed var(--line2);border-radius:var(--radius);color:var(--text2);font-size:14px;line-height:1.4;cursor:pointer}
+.media-add label:is(:hover,.over){border-color:var(--accent);background:var(--accentbg)}
+.media-add label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.media-add label[aria-busy]{cursor:progress}
+.media-add svg{flex:none;color:var(--accent)}
+.media-add b{display:block;color:var(--text);font-size:15.5px;font-weight:600}
+.media-error{margin:8px 0 0;color:var(--red);font-size:14px}
+/* Above the popups (10000), which it opens from */
+.lightbox{position:fixed;inset:0;z-index:10010;display:grid;place-items:center;padding:60px 76px 20px;background:rgba(12,20,16,.92);cursor:zoom-out}
+.lightbox figure{display:flex;flex-direction:column;align-items:center;gap:12px;margin:0;max-width:100%;cursor:default}
+.lightbox img{display:block;max-width:100%;max-height:calc(100dvh - 130px);border-radius:8px;background:#fff}
+.lightbox figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px;color:#f2f5ee;font-size:15px;overflow-wrap:anywhere;text-align:center}
+.lightbox figcaption a{display:inline-flex;align-items:center;gap:5px;color:inherit}
+.lightbox>button{position:absolute;width:48px;height:48px;padding:0;justify-content:center;border-color:transparent;background:rgba(12,20,16,.6);color:#f2f5ee}
+.lightbox>button:hover{background:rgba(255,255,255,.18)}
+.lightbox :is(button,a):focus-visible{outline:2px solid #fff;outline-offset:2px}
+.lightbox-close{top:8px;right:14px}
+.lightbox-nav{top:50%;transform:translateY(-50%)}
+.lightbox-nav.prev{left:14px}.lightbox-nav.next{right:14px}
+@media (max-width:860px),(max-height:500px){
+  .media-remove{width:42px;height:42px}
+  .media-shot{flex-basis:calc(var(--r)*150px)}
+}
+@media (max-width:600px){
+  .lightbox{padding:60px 10px 74px}
+  .lightbox img{max-height:calc(100dvh - 200px)}
+  .lightbox-nav{top:auto;bottom:14px;transform:none}
+}
+
 /* ===== Sign-in: a plain card over the season's landscape ===== */
 :root{--crown-a:#4d8049;--crown-b:#86a95f;--crown-c:#67945a;--needle:#2f5d49;--night:#13282f;--bloom-a:#f7f5ea;--bloom-b:#dba0b2;--bloom-c:#8f9fd0;--grass:#3c6b3b}
 [data-season="summer"]{--crown-a:#356b40;--crown-b:#6f9a4d;--crown-c:#4c8146;--needle:#25533f;--bloom-a:#f7f5ea;--bloom-b:#e3b94a;--bloom-c:#c9604a;--grass:#34683a}
