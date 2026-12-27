@@ -35,7 +35,7 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** â€
 - Tags are lowercase tokens on tempos. The list filter searches tags with `GET /tags` as you type and shows each full name. The tag field on a tempo searches existing tags the same way and can add a new one. Replacing tags with `[]` must stick.
 - On a phone (`max-width:860px` or `max-height:500px`, also in `src/phone.js`) the sidebar becomes a bottom bar, the garden's tools sit in two rows on top, Plant and seasons at the bottom, and an upright screen gets taller bed rows.
 - The create, detail and review popups share one frame (`.tempo-peek.season-popup`), coloured by season in `src/garden.css`. No landscape picture inside a popup.
-- Production uses hash URLs (`/#/review`), so never read `window.location.pathname` to find the screen.
+- Production uses hash URLs (`/#/review`), so never read `window.location.pathname` or `.search` to find the screen or the filters. Use the router's location, and check navigation on a production build.
 - Confidence is the growth stage, the meter color and the 1â€“5 control. Do not add a sentence that restates it.
 - Dark mode is the sidebar switch (`theme`: `light` | `dark` | `system`). Persist it. `system` follows the device until the user flips the switch.
 - Filters sit in one bar above the list. Review opens on `/review` over that list.

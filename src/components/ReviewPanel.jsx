@@ -171,10 +171,11 @@ export default function ReviewPanel({ onOpen, onClose }) {
   useEffect(() => {
     if (loading) return
     const next = done || !currentId ? paths.review : paths.reviewTempo(currentId)
-    if (window.location.pathname !== next) {
-      navigate({ pathname: next, search: window.location.search }, { replace: true })
+    // The router's location, not window.location: production keeps the path and the filters after the #.
+    if (location.pathname !== next) {
+      navigate({ pathname: next, search: location.search }, { replace: true })
     }
-  }, [loading, done, currentId, navigate])
+  }, [loading, done, currentId, navigate, location.pathname, location.search])
 
   useEffect(() => { setExample('') }, [currentId])
   useEffect(() => { bodyRef.current?.scrollTo(0, 0) }, [currentId, s.flip])

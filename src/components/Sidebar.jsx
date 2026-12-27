@@ -148,7 +148,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
               <button
                 className="primary"
                 style={{ width: '100%', marginTop: 8, justifyContent: 'center' }}
-                onClick={() => { navigate(paths.review); window.scrollTo(0, 0) }}
+                onClick={() => { navigate({ pathname: paths.review, search: location.search }); window.scrollTo(0, 0) }}
               >
                 Start review
               </button>
