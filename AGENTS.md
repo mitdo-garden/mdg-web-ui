@@ -36,6 +36,7 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** �
 - On a phone (`max-width:860px` or `max-height:500px`, also in `src/phone.js`) the sidebar becomes a bottom bar, the garden's tools sit in two rows on top, Plant and seasons at the bottom, and an upright screen gets taller bed rows.
 - The create, detail and review popups share one frame (`.tempo-peek.season-popup`), coloured by season in `src/garden.css`. No landscape picture inside a popup.
 - Production uses hash URLs (`/#/review`), so never read `window.location.pathname` or `.search` to find the screen or the filters. Use the router's location, and check navigation on a production build.
+- A tempo tagged both `english` and `vocabulary` (or `vocabolary`) gets a sound button beside its name in the detail popup, the review and the walk. It uses the browser's `speechSynthesis` (`en-US`), with no API. The slider beside it sets the speed (0.4 to 1.5, 1 at first), kept in localStorage only. The tags are fixed in `src/components/SpeakButton.jsx`.
 - Confidence is the growth stage, the meter color and the 1–5 control. Do not add a sentence that restates it.
 - Dark mode is the sidebar switch (`theme`: `light` | `dark` | `system`). Persist it. `system` follows the device until the user flips the switch.
 - Filters sit in one bar above the list. Review opens on `/review` over that list.
@@ -67,6 +68,7 @@ src/components/MediaGallery.jsx attachments: pictures, video, sound, files, full
 src/components/SeasonPicker.jsx season choice in the garden and on sign-in
 src/components/SeasonFrame.jsx season trim and coloured top band of the create, detail and review popups
 src/components/GrowthPicker.jsx confidence 1–5 as growth stages
+src/components/SpeakButton.jsx says an English word aloud
 src/components/NameInput.jsx   tempo name as the popup title, edited in place
 src/garden3d.js       three.js scene; layout, plants, camera, picking
 src/landscape3d.js    ground, woodland and undergrowth around the beds; trees in front of the camera shrink away

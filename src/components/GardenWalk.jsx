@@ -9,6 +9,7 @@ import GardenScene from './GardenScene.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
 import MediaGallery from './MediaGallery.jsx'
 import Plant from './Plant.jsx'
+import SpeakButton from './SpeakButton.jsx'
 
 /** Full-screen stroll for showing what you know: one plant and its notes at a time. */
 export default function GardenWalk({ stops, onClose, onOpen }) {
@@ -50,6 +51,7 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
   useEffect(() => {
     const onKey = (e) => {
       if (document.querySelector('.lightbox')) return
+      if (e.target.type === 'range' && e.key.startsWith('Arrow')) return
       if (e.key === 'Escape') onClose()
       else if (e.key === 'ArrowRight') setAt((n) => Math.min(last, n + 1))
       else if (e.key === 'ArrowLeft') setAt((n) => Math.max(0, n - 1))
@@ -80,7 +82,10 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
       </div>
 
       <article className="walk-notes" ref={notesRef} aria-live="polite" data-color-mode={dark ? 'dark' : 'light'}>
-        <h1>{t?.name || 'This tempo was removed'}</h1>
+        <div className="speak-line">
+          <h1>{t?.name || 'This tempo was removed'}</h1>
+          {t && <SpeakButton key={t.id} name={t.name} tags={t.tags} />}
+        </div>
         {t?.tags?.length > 0 && <div className="tag-row">{t.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
         {loading && <p className="muted">Loading notes…</p>}
         {t && failed === t.id && (

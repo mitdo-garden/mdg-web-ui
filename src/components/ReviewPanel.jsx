@@ -10,6 +10,7 @@ import { flowerOf, groupBeds, hash, thirstOf, waterLabel } from '../beds.js'
 import Burst from './Burst.jsx'
 import GrowthPicker from './GrowthPicker.jsx'
 import Plant from './Plant.jsx'
+import SpeakButton from './SpeakButton.jsx'
 import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery, { MediaHints } from './MediaGallery.jsx'
@@ -309,7 +310,10 @@ export default function ReviewPanel({ onOpen, onClose }) {
     <div className="flash-title">
       <Plant key={`${t.confidence}${thirstOf(t)}`} className="popup-plant" kind={kind} stage={t.confidence} thirst={thirstOf(t)} seed={seed} />
       <div>
-        <h1>{t.name}</h1>
+        <div className="speak-line">
+          <h1>{t.name}</h1>
+          <SpeakButton key={t.id} name={t.name} tags={tags} />
+        </div>
         <p className="popup-meta">{bed && <b>{bed.name}</b>} {waterLabel(t)}</p>
       </div>
     </div>

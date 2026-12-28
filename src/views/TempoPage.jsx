@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { CopyPlus, Loader2, Sparkles, Trash2, X } from 'lucide-react'
 import GrowthPicker from '../components/GrowthPicker.jsx'
 import NameInput from '../components/NameInput.jsx'
+import SpeakButton from '../components/SpeakButton.jsx'
 import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
 import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
 import { useStore } from '../store.jsx'
@@ -214,7 +215,12 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
         <div className="tempo-peek-head">
           <div className="tempo-peek-titles">
             <h2 id="tempo-detail-title" className={t ? 'sr-only' : ''}>{title}</h2>
-            {t && <NameField key={t.id} name={t.name ?? ''} onSave={saveName} />}
+            {t && (
+              <div className="speak-line">
+                <NameField key={t.id} name={t.name ?? ''} onSave={saveName} />
+                <SpeakButton key={`speak-${t.id}`} name={t.name} tags={t.tags} />
+              </div>
+            )}
             {t && <p className="popup-meta"><b>{bed.name}</b> {waterLabel(t)}</p>}
           </div>
           <div className="tempo-peek-actions">
