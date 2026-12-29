@@ -39,19 +39,25 @@ function isEnglishWord(tags) {
   return names.includes(ENGLISH) && VOCABULARY.some((tag) => names.includes(tag))
 }
 
-/** Says the tempo's name aloud. Shown only on tempos tagged english + vocabulary. */
-export default function SpeakButton({ name, tags }) {
-  const word = (name || '').trim()
+/**
+ * Says the tempo's name, or one of its examples, aloud. Shown only on tempos tagged english + vocabulary.
+ * Examples go without the slider: they follow the speed set beside the name.
+ */
+export default function SpeakButton({ text, tags, label, slider = true }) {
+  const word = (text || '').trim()
   const show = canSpeak && Boolean(word) && isEnglishWord(tags)
   const [speaking, setSpeaking] = useState(false)
   const speed = useRate()
   const byPointer = useRef(false)
   const sliderRef = useRef(null)
+  const sayingRef = useRef(null)
 
-  // Leaving the word, or removing its tags, stops the voice.
+  // Leaving the text, or removing its tags, stops its voice, but not that of another button.
   useEffect(() => {
     if (!show) return undefined
     return () => {
+      if (!sayingRef.current) return
+      sayingRef.current = null
       window.speechSynthesis.cancel()
       setSpeaking(false)
     }
@@ -61,10 +67,16 @@ export default function SpeakButton({ name, tags }) {
     const u = new SpeechSynthesisUtterance(word)
     u.lang = 'en-US' // en-GB for British
     u.rate = at
-    u.onstart = () => setSpeaking(true)
-    u.onend = () => setSpeaking(false)
-    u.onerror = () => setSpeaking(false)
+    const stopped = () => {
+      if (sayingRef.current !== u) return // a newer click is already speaking
+      sayingRef.current = null
+      setSpeaking(false)
+    }
+    u.onstart = () => { if (sayingRef.current === u) setSpeaking(true) }
+    u.onend = stopped
+    u.onerror = stopped
     window.speechSynthesis.cancel()
+    sayingRef.current = u
     window.speechSynthesis.speak(u)
   }
 
@@ -72,12 +84,12 @@ export default function SpeakButton({ name, tags }) {
   const speakRef = useRef(speak)
   speakRef.current = speak
   useEffect(() => {
-    const slider = sliderRef.current
-    if (!slider) return undefined
-    const onSet = () => speakRef.current(Number(slider.value))
-    slider.addEventListener('change', onSet)
-    return () => slider.removeEventListener('change', onSet)
-  }, [show])
+    const input = sliderRef.current
+    if (!input) return undefined
+    const onSet = () => speakRef.current(Number(input.value))
+    input.addEventListener('change', onSet)
+    return () => input.removeEventListener('change', onSet)
+  }, [show, slider])
 
   if (!show) return null
 
@@ -96,27 +108,31 @@ export default function SpeakButton({ name, tags }) {
       <button
         type="button"
         className={`speak ${speaking ? 'on' : ''}`}
-        aria-label={`Listen to “${word}”`}
+        aria-label={label || `Listen to “${word}”`}
         title="Listen"
         onClick={() => speak(speed)}
       >
         <Volume2 size={20} aria-hidden />
       </button>
-      <input
-        ref={sliderRef}
-        className="speak-rate"
-        type="range"
-        min={MIN_RATE}
-        max={MAX_RATE}
-        step={0.1}
-        value={speed}
-        aria-label="Speaking speed"
-        aria-valuetext={`${speed}×`}
-        title="Speaking speed"
-        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-        onChange={(e) => setRate(Number(e.target.value))}
-      />
-      <span className="speak-speed" aria-hidden>{speed}×</span>
+      {slider && (
+        <>
+          <input
+            ref={sliderRef}
+            className="speak-rate"
+            type="range"
+            min={MIN_RATE}
+            max={MAX_RATE}
+            step={0.1}
+            value={speed}
+            aria-label="Speaking speed"
+            aria-valuetext={`${speed}×`}
+            title="Speaking speed"
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+            onChange={(e) => setRate(Number(e.target.value))}
+          />
+          <span className="speak-speed" aria-hidden>{speed}×</span>
+        </>
+      )}
     </span>
   )
 }

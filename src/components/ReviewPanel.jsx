@@ -312,7 +312,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
       <div>
         <div className="speak-line">
           <h1>{t.name}</h1>
-          <SpeakButton key={t.id} name={t.name} tags={tags} />
+          <SpeakButton key={t.id} text={t.name} tags={tags} />
         </div>
         <p className="popup-meta">{bed && <b>{bed.name}</b>} {waterLabel(t)}</p>
       </div>
@@ -385,7 +385,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
                     {examples.length > 0 && (
                       <section className="review-examples" aria-label="Examples">
                         <h2>Examples</h2>
-                        <ExampleList examples={examples} readOnly />
+                        <ExampleList examples={examples} tags={tags} readOnly />
                       </section>
                     )}
                   </>

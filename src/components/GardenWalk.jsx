@@ -84,7 +84,7 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
       <article className="walk-notes" ref={notesRef} aria-live="polite" data-color-mode={dark ? 'dark' : 'light'}>
         <div className="speak-line">
           <h1>{t?.name || 'This tempo was removed'}</h1>
-          {t && <SpeakButton key={t.id} name={t.name} tags={t.tags} />}
+          {t && <SpeakButton key={t.id} text={t.name} tags={t.tags} />}
         </div>
         {t?.tags?.length > 0 && <div className="tag-row">{t.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
         {loading && <p className="muted">Loading notes…</p>}
@@ -97,7 +97,12 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
           <section>
             <h2>In practice</h2>
             <ul className="walk-examples">
-              {examples.map((ex, i) => <li key={exampleId(ex) || i}>{exampleText(ex)}</li>)}
+              {examples.map((ex, i) => (
+                <li key={exampleId(ex) || i}>
+                  {exampleText(ex)}
+                  <SpeakButton text={exampleText(ex)} tags={t.tags} label={`Listen to example ${i + 1}`} slider={false} />
+                </li>
+              ))}
             </ul>
           </section>
         )}

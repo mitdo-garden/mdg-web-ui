@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { exampleId, exampleText } from '../tempoApi.js'
+import SpeakButton from './SpeakButton.jsx'
 
 /**
  * Click-to-edit example text in place (no modal / separate page).
@@ -12,6 +13,7 @@ export default function InlineExample({
   onDelete,
   showIndex = true,
   readOnly = false,
+  tags,
   className = 'ex',
 }) {
   const text = exampleText(example)
@@ -107,6 +109,7 @@ export default function InlineExample({
           </button>
         )
       )}
+      {!editing && <SpeakButton text={text} tags={tags} label={`Listen to example ${index + 1}`} slider={false} />}
       {onDelete && !readOnly && (
         <button
           type="button"
@@ -130,6 +133,7 @@ export function ExampleList({
   onSave,
   onDelete,
   readOnly = false,
+  tags,
   addValue,
   onAddChange,
   onAdd,
@@ -147,6 +151,7 @@ export function ExampleList({
           onSave={onSave}
           onDelete={onDelete}
           readOnly={readOnly}
+          tags={tags}
         />
       ))}
       {onAdd && (

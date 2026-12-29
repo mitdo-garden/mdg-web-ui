@@ -218,7 +218,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
             {t && (
               <div className="speak-line">
                 <NameField key={t.id} name={t.name ?? ''} onSave={saveName} />
-                <SpeakButton key={`speak-${t.id}`} name={t.name} tags={t.tags} />
+                <SpeakButton key={`speak-${t.id}`} text={t.name} tags={t.tags} />
               </div>
             )}
             {t && <p className="popup-meta"><b>{bed.name}</b> {waterLabel(t)}</p>}
@@ -493,6 +493,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
           </div>
           <ExampleList
             examples={t.examples || []}
+            tags={t.tags}
             onSave={saveEx}
             onDelete={removeEx}
             addValue={custom}
