@@ -38,23 +38,13 @@ const allTabs = () => TABS.map(([id]) => ({ id, on: true }))
 /** What a tempo without a matching customization shows. */
 export const STANDARD = { id: null, name: '', tags: [], tabs: allTabs(), fields: BUILT_IN, parts: [] }
 
-// The service gives these to every user, with an id for each. Here they are for the time before it answers.
-const PRESETS = [{
-  id: '',
-  name: 'English vocabulary',
-  tags: ['english', 'vocabulary'],
-  tabs: allTabs(),
-  fields: BUILT_IN,
-  parts: ['speak-word', 'speak-examples'],
-}]
-
 // ---- storage ----
 
 /**
  * customs: oldest first.
  * values: texts by tempo and field name, with those not saved yet. unsaved: only these. problems: why, by tempo.
  */
-const fresh = () => ({ customs: PRESETS, failed: false, values: {}, unsaved: {}, problems: {} })
+const fresh = () => ({ customs: [], failed: false, values: {}, unsaved: {}, problems: {} })
 const listeners = new Set()
 let user = null
 let data = fresh()
