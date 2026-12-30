@@ -13,7 +13,6 @@ import {
 } from '../lib.js'
 import { useDarkMode } from '../theme.js'
 import { useConfirm } from './ConfirmDialog.jsx'
-import DueBadge from './DueBadge.jsx'
 import GrowthPicker from './GrowthPicker.jsx'
 import NameInput from './NameInput.jsx'
 import { Garland, SeasonBand } from './SeasonFrame.jsx'
@@ -361,7 +360,6 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                 <div className="row" style={{ marginTop: 12 }}>
                   <span className="sm muted">Due</span>
                   <input type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} aria-label="Due" />
-                  <DueBadge tempo={previewTempo} />
                 </div>
               </section>
             ) : tab === 'reminder' ? (

@@ -17,7 +17,6 @@ import { CHANNELS, MODES, generateExample, clampEntityName, scaleForName } from 
 import { selectTempo } from '../selectors.js'
 import MediaGallery from '../components/MediaGallery.jsx'
 import Burst from '../components/Burst.jsx'
-import DueBadge from '../components/DueBadge.jsx'
 import CreateTempoDialog from '../components/CreateTempoDialog.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
 import { useDarkMode } from '../theme.js'
@@ -470,7 +469,6 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
           <Burst k={burst} />
           <div className="row" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="sm muted">Reviewed {(t.history || []).length} times</span>
-            <DueBadge tempo={t} />
           </div>
           {pts.length > 1 && (
             <svg viewBox="0 0 200 56" width="100%" height="56" style={{ marginTop: 8 }} role="img" aria-label="Confidence trend">

@@ -217,16 +217,6 @@ export function dueLabel(t) {
   return `Napping until then · ${when}`
 }
 
-/** Playful mark for a tempo’s review status. */
-export function dueMark(t) {
-  if (!t || !Number.isFinite(t.due)) return ''
-  if (isDue(t)) return Date.now() - t.due > DAY ? '👻⏰' : '👀🔔'
-  const ahead = t.due - Date.now()
-  if (ahead < DAY) return '☕✨'
-  if (ahead < DAY * 7) return '🐢📅'
-  return '🦥💤'
-}
-
 export const dayKey = (ts) => {
   const d = new Date(ts)
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
