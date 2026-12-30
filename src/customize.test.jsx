@@ -46,7 +46,7 @@ async function show(children, { tempo, customs = [Words, Verbs], fail } = {}) {
 }
 const popup = (props) => <TempoPage id="t" onTab={() => {}} onBack={() => {}} {...props} />
 const headings = () => [...document.querySelectorAll('.tempo-peek-body .stack h2')].map((e) => e.textContent)
-const choices = () => screen.queryAllByRole('radio').map((e) => `${e.textContent}${e.getAttribute('aria-checked') === 'true' ? '*' : ''}`)
+const choices = () => screen.queryAllByRole('radio').map((e) => `${e.getAttribute('aria-label')}${e.getAttribute('aria-checked') === 'true' ? '*' : ''}`)
 const click = (name, role = 'button') => act(async () => { fireEvent.click(screen.getByRole(role, { name })) })
 const write = async (name, value) => {
   const input = await screen.findByLabelText(name)

@@ -1,4 +1,5 @@
-import { customName, loadCustoms, useCustoms, useCustomsFailed, useKnownFields } from '../customs.js'
+import { Check } from 'lucide-react'
+import { customName, fieldName, loadCustoms, useCustoms, useCustomsFailed, useKnownFields } from '../customs.js'
 import { fittingCustoms, hiddenTexts } from '../fields.js'
 
 /** Without them a tempo could show the wrong fields, so it says so. */
@@ -21,10 +22,19 @@ export default function CustomUsed({ tags, custom, values, onChoose }) {
     <>
       {fitting.length > 1 ? (
         <div className="custom-choice" role="radiogroup" aria-label="Customization of this tempo">
-          <span className="sm muted">Customize with</span>
-          {fitting.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={c.id === custom.id} className={`chip ${c.id === custom.id ? 'on' : ''}`} onClick={() => c.id !== custom.id && onChoose(c.id)}>{customName(c)}</button>
-          ))}
+          <p>Customize with</p>
+          {fitting.map((c) => {
+            const on = c.id === custom.id
+            return (
+              <button key={c.id} type="button" role="radio" aria-checked={on} aria-label={customName(c)} aria-describedby={`custom-fields-${c.id}`} onClick={() => !on && onChoose(c.id)}>
+                <span className="custom-choice-text">
+                  <b>{customName(c)}</b>
+                  <span id={`custom-fields-${c.id}`}>{c.fields.map(fieldName).join(', ')}</span>
+                </span>
+                <span className="custom-choice-mark">{on && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
+              </button>
+            )
+          })}
         </div>
       ) : custom.id && <p className="sm muted custom-used">Customized by “{customName(custom)}”</p>}
       {hidden.length > 0 && <p className="sm muted custom-used">Not shown here, but kept: {hidden.join(', ')}</p>}
