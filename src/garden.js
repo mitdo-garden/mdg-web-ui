@@ -9,6 +9,7 @@ import {
   getTempo,
   patchTempo,
   putTags,
+  putTempoCustom,
   tempoApiEnabled,
 } from './tempoApi.js'
 import { dropFieldValues, loadWithFields, receiveFieldValues } from './customs.js'
@@ -90,8 +91,8 @@ export async function createAndDispatch(dispatch, body) {
 const tagSaves = new Map() // by tempo: { wanted, saved, done }
 
 /**
- * Show and save new tags with the customization chosen for them: `next` is { tags, customId }. One request at a time per
- * tempo, so the last change wins. Returns '' or why it was not saved; the tempo then has its last saved tags again.
+ * Show and save new tags with the customization chosen for them: `next` is { tags, customId }. If the tags are the same,
+ * only the customization is sent. One request at a time per tempo, so the last change wins. Returns '' or why it was not saved; the tempo then has its last saved tags again.
  */
 export function saveTags(dispatch, tempo, next) {
   const { id } = tempo
@@ -109,7 +110,9 @@ export function saveTags(dispatch, tempo, next) {
     try {
       while (job.saved !== job.wanted) {
         const sent = job.wanted
-        await putTags(id, sent.tags, sent.customId)
+        const sameTags = JSON.stringify(sent.tags) === JSON.stringify(job.saved.tags)
+        if (sameTags && sent.customId) await putTempoCustom(id, sent.customId)
+        else await putTags(id, sent.tags, sent.customId)
         job.saved = sent
       }
       return ''

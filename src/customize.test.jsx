@@ -93,6 +93,7 @@ describe('the popup of a tempo', () => {
     expect(screen.getByLabelText('meaning').value).toBe('to move fast')
     expect(screen.getByText('Not shown here, but kept: “IPA”')).toBeTruthy()
     expect(service.tempos.get('t')).toMatchObject({ customId: 'Verbs', tags: both })
+    expect(service.sent(/PUT/)).toEqual(['PUT /tempos/t/custom {"customId":"Verbs"}'])
     // case 28
     expect(screen.queryByRole('tab', { name: 'Examples' })).toBeNull()
     // The text is the same one from both sides.
@@ -172,7 +173,7 @@ describe('the popup of a tempo', () => {
     await waitFor(() => expect(Object.values(service.tempos.get('t').fieldValues)).toEqual(['half a']))
   })
   it('case 8: says that a change was not saved and goes back, without asking again', async () => {
-    await show(popup(), { tempo: {}, fail: /tags/ })
+    await show(popup(), { tempo: {}, fail: /PUT/ })
     await choose('Verbs')
     expect(await screen.findByText(/last change here was not saved. No connection/)).toBeTruthy()
     uses('Words')

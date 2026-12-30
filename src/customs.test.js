@@ -115,6 +115,27 @@ describe('saving tags', () => {
     expect(service.sent(/PUT/)).toEqual(['PUT /tempos/t/tags {"tags":["a","b"],"customId":"B"}'])
     expect(last(dispatch)).toEqual({ type: 'update', id: 't', patch: { tags: ['a', 'b'], customId: 'B' } })
   })
+  it('sends only the customization when the tags are the same', async () => {
+    const { service, dispatch } = start()
+    service.customs = [custom('B', 'a')]
+    expect(await saveTags(dispatch, tempo, { tags: ['a'], customId: 'B' })).toBe('')
+    expect(service.sent(/PUT/)).toEqual(['PUT /tempos/t/custom {"customId":"B"}'])
+    service.fail = /custom/
+    expect(await saveTags(dispatch, { ...tempo, customId: 'B' }, { tags: ['a'], customId: 'A' })).toBe('No connection to the garden.')
+    expect(last(dispatch).patch).toEqual({ tags: ['a'], customId: 'B' })
+  })
+  it('compares with the tags being saved when a choice follows a tag change', async () => {
+    const { service, dispatch } = start()
+    service.customs = [custom('B', 'a')]
+    service.hold = /PUT/
+    const saves = [saveTags(dispatch, tempo, { tags: ['a', 'b'], customId: 'A' }), saveTags(dispatch, tempo, { tags: ['a', 'b'], customId: 'B' })]
+    await vi.waitFor(() => expect(service.sent(/PUT/)).toHaveLength(1))
+    service.hold = null
+    service.release()
+    expect(await Promise.all(saves)).toEqual(['', ''])
+    expect(service.sent(/PUT/)[1]).toBe('PUT /tempos/t/custom {"customId":"B"}')
+    expect(service.tempos.get('t')).toMatchObject({ tags: ['a', 'b'], customId: 'B' })
+  })
   it('case 7: of quick changes the last one wins', async () => {
     const { service, dispatch } = start()
     service.hold = /PUT/

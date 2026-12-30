@@ -40,6 +40,11 @@ export function startService({ customs = [], tempos = [] } = {}) {
       if (body.customId !== undefined) tempo.customId = body.customId
       return [200, { tags: tempo.tags }]
     }
+    if (part === 'custom') {
+      if (!service.customs.some((c) => c.id === body.customId)) return [404, { error: { message: 'Customization was not found.' } }]
+      tempo.customId = body.customId
+      return [204]
+    }
     if (part === 'fields') {
       tempo.fieldValues = Object.fromEntries(Object.entries({ ...tempo.fieldValues, ...body.values }).filter(([, text]) => text))
       return [204]

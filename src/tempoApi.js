@@ -182,6 +182,14 @@ export function putTags(id, tags, customId) {
   })
 }
 
+/** Only the customization of a tempo. Its tags stay as they are. */
+export function putTempoCustom(id, customId) {
+  return tempoJson(`/tempos/${encodeURIComponent(id)}/custom`, {
+    method: 'PUT',
+    body: JSON.stringify({ customId }),
+  })
+}
+
 /** Changes only the fields it names; an empty text removes one. */
 export function patchFieldValues(id, values) {
   return tempoJson(`/tempos/${encodeURIComponent(id)}/fields`, {
