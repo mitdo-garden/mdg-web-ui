@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { customName, fieldName, loadCustoms, useCustoms, useCustomsFailed, useKnownFields } from '../customs.js'
+import { customName, fieldName, loadCustoms, useCustoms, useCustomsFailed } from '../customs.js'
 import { fittingCustoms, hiddenTexts } from '../fields.js'
 
 /** Without them a tempo could show the wrong fields, so it says so. */
@@ -14,10 +14,10 @@ export function CustomsFailed() {
 
 /** Under the tags of a tempo: the customization it uses, a choice if several fit, and what it has that is not shown. */
 export default function CustomUsed({ tags, custom, values, onChoose }) {
-  const fitting = fittingCustoms(useCustoms(), tags)
-  const known = useKnownFields()
+  const customs = useCustoms()
+  const fitting = fittingCustoms(customs, tags)
   if (useCustomsFailed()) return <CustomsFailed />
-  const hidden = hiddenTexts(custom.fields, values, known)
+  const hidden = hiddenTexts(custom.fields, values, customs)
   return (
     <>
       {fitting.length > 1 ? (

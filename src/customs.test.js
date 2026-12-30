@@ -1,16 +1,17 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  deleteCustom, loadCustoms, loadWithFields, openCustoms, receiveFieldValues, saveCustom, saveFieldText, sendFieldValues,
-  useCustomFor, useCustoms, useCustomsFailed, useFieldValues, useKnownFields, useSaveProblem,
+  deleteCustom, loadCustoms, loadWithFields, newCustom, openCustoms, receiveFieldValues, saveCustom, saveFieldText, sendFieldValues,
+  useCustomFor, useCustoms, useCustomsFailed, useFieldValues, useSaveProblem,
 } from './customs.js'
+import { textOf } from './fields.js'
 import { saveTags } from './garden.js'
 import { getTempo } from './tempoApi.js'
 import { custom, field, startService } from './test/service.js'
 
 const read = (hook, ...args) => renderHook(() => hook(...args)).result.current
-const A = custom('A', 'a', field('a1', 'Meaning'), field('a2', 'IPA'))
-const B = custom('B', 'b', field('b1', 'meaning'))
+const A = custom('A', 'a', field('Meaning'), field('IPA'))
+const B = custom('B', 'b', field('meaning'))
 const open = async (options) => {
   const service = startService({ customs: [A, B], ...options })
   await openCustoms('me')
@@ -28,14 +29,14 @@ describe('customizations', () => {
     await waitFor(() => expect(read(useCustomsFailed)).toBe(false))
     expect(read(useCustoms).map((c) => c.id)).toEqual(['A'])
   })
-  it('case 25 and 26: remembers fields that are gone, from the service and from a change here', async () => {
-    const service = await open({ pastFields: [field('p1', 'Old')] })
-    expect(read(useKnownFields).map((f) => f.id)).toEqual(['a1', 'a2', 'b1', 'p1'])
-    await saveCustom({ ...A, fields: [{ ...A.fields[1], type: 'date' }] })
-    const [saved] = service.customs
-    expect(saved.fields[0]).toMatchObject({ name: 'Meaning', type: 'date' })
-    expect(saved.fields[0].id).not.toBe('a1')
-    expect(read(useKnownFields).map((f) => f.id)).toEqual([saved.fields[0].id, 'b1', 'p1', 'a1', 'a2'])
+  it('a new one is sent without an id, takes the one of the service, and has no field ids', async () => {
+    const service = await open()
+    await saveCustom({ ...newCustom(), tags: ['c'], fields: [{ ...field('Note'), id: 'row1' }] })
+    expect(JSON.parse(service.sent(/POST/)[0].replace('POST /tempos/customs ', ''))).not.toHaveProperty('id')
+    expect(service.customs[2].fields).toEqual([field('Note')])
+    expect(read(useCustoms).map((c) => c.id)).toEqual(['A', 'B', 'id2'])
+    await saveCustom({ ...read(useCustoms)[2], name: 'C' })
+    expect(read(useCustoms).map((c) => c.name)).toEqual(['A', 'B', 'C'])
   })
   it('a failed save changes nothing here', async () => {
     const service = await open()
@@ -43,13 +44,12 @@ describe('customizations', () => {
     await expect(saveCustom({ ...A, name: 'New' })).rejects.toThrow()
     expect(read(useCustoms)[0].name).toBe('A')
   })
-  it('one that is saved on a tempo cannot be deleted, another can, and its fields stay known', async () => {
+  it('one that is saved on a tempo cannot be deleted, another can', async () => {
     await open({ tempos: [{ id: 't', name: 'run', tags: ['a'], customId: 'A' }, { id: 'u', name: 'walk', tags: ['b'] }] })
     await expect(deleteCustom('A')).rejects.toMatchObject({ code: 'in_use', message: '1 tempo uses it: “run”.' })
     expect(read(useCustoms)).toHaveLength(2)
     await deleteCustom('B')
     expect(read(useCustoms).map((c) => c.id)).toEqual(['A'])
-    expect(read(useKnownFields).map((f) => f.id)).toContain('b1')
   })
   it('the chosen one is used while it fits', async () => {
     await open()
@@ -61,14 +61,14 @@ describe('customizations', () => {
 })
 
 describe('texts of a tempo', () => {
-  const T = { id: 't', name: 'run', tags: ['a', 'b'], fieldValues: { a1: 'x' } }
-  it('case 9: an edit in the other customization moves the text, on the service too', async () => {
+  const T = { id: 't', name: 'run', tags: ['a', 'b'], fieldValues: { meaning: 'x' } }
+  it('case 9: an edit in the other customization changes the same text', async () => {
     const service = await open({ tempos: [T] })
     await loadWithFields('t', getTempo)
     saveFieldText('t', B.fields[1], 'y')
     await sendFieldValues('t')
-    expect(service.tempos.get('t').fieldValues).toEqual({ b1: 'y' })
-    expect(service.sent(/fields/)).toEqual(['PATCH /tempos/t/fields {"values":{"b1":"y","a1":""}}'])
+    expect(service.tempos.get('t').fieldValues).toEqual({ meaning: 'y' })
+    expect(service.sent(/fields/)).toEqual(['PATCH /tempos/t/fields {"values":{"meaning":"y"}}'])
   })
   it('a text that is not saved stays in this browser and is sent on the next visit', async () => {
     const service = await open({ tempos: [T] })
@@ -80,9 +80,20 @@ describe('texts of a tempo', () => {
     service.fail = null
     await openCustoms('me')
     await sendFieldValues('t')
-    expect(service.tempos.get('t').fieldValues).toEqual({ b1: 'y' })
+    expect(service.tempos.get('t').fieldValues).toEqual({ meaning: 'y' })
     expect(read(useSaveProblem, 't')).toBe(undefined)
     expect(Object.keys(localStorage)).toEqual([])
+  })
+  it('case 23, 25 and 26: a renamed or retyped field starts empty, and its text is back when it is changed back', async () => {
+    await open({ tempos: [T] })
+    receiveFieldValues({ ...T, fieldValues: { meaning: 'x' } })
+    const shows = (f) => textOf(f, read(useFieldValues, 't'))
+    await saveCustom({ ...A, fields: [field('Sense')] })
+    expect(shows(field('Sense'))).toBe('')
+    expect(shows(field('Meaning', 'drawing'))).toBe('')
+    expect(shows(field('Meaning'))).toBe('x')
+    saveFieldText('t', field('Meaning', 'drawing'), '{"ink":[]}')
+    expect(shows(field('Meaning'))).toBe('') // written over
   })
   it('another user does not see it', async () => {
     const service = await open({ tempos: [T] })

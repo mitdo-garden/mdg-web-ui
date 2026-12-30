@@ -12,7 +12,7 @@ import Plant from './Plant.jsx'
 import { FieldsView, filledFields } from './TempoFields.jsx'
 import PartSlot from '../parts.jsx'
 import { CustomsFailed } from './CustomUsed.jsx'
-import { tabShown, useCustomFor, useFieldValues, useKnownFields } from '../customs.js'
+import { tabShown, useCustomFor, useFieldValues } from '../customs.js'
 
 /** Full-screen stroll for showing what you know: one plant and its notes at a time. */
 export default function GardenWalk({ stops, onClose, onOpen }) {
@@ -28,7 +28,7 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
   const t = state.tempos.find((x) => x.id === stop.id)
   const last = stops.length - 1
   const custom = useCustomFor(t?.tags, t?.customId)
-  const filled = filledFields(custom, t?.content, useFieldValues(stop.id), useKnownFields())
+  const filled = filledFields(custom, t?.content, useFieldValues(stop.id))
 
   useEffect(() => {
     let active = true

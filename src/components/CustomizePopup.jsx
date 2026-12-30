@@ -7,7 +7,7 @@ import {
   BUILT_IN, FIELD_TYPES, TAB_LABEL, customFor, customName, deleteCustom, fieldName, newCustom, newField,
   saveCustom, shownTabs,
 } from '../customs.js'
-import { ATTACHMENTS_ID, CONTENT_ID, repeatedField } from '../fields.js'
+import { ATTACHMENTS, CONTENT, fieldProblem } from '../fields.js'
 import PartSlot, { PARTS } from '../parts.jsx'
 import { useConfirm } from './ConfirmDialog.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
@@ -19,7 +19,13 @@ import TagPicker from './TagPicker.jsx'
 const EXAMPLE = 'An example in your own words.'
 const INPUT = { number: 'number', date: 'date', link: 'url' }
 // The built-in ones keep their type: every tempo already has them.
-const BUILT_IN_KIND = { [CONTENT_ID]: 'Rich text', [ATTACHMENTS_ID]: 'Files' }
+const BUILT_IN_KIND = { [CONTENT]: 'Rich text', [ATTACHMENTS]: 'Files' }
+const isRich = (field) => field.type === 'markdown' || field.type === CONTENT
+
+// Only for this popup, where names change while you type: which row is which. Not saved.
+let rows = 0
+const withRow = (field) => ({ ...field, id: `row${rows += 1}` })
+const withRows = (custom) => ({ ...custom, fields: custom.fields.map(withRow) })
 
 // Changes not saved yet, by id. They wait here when you look at another page, until a reload.
 const drafts = new Map()
@@ -70,8 +76,8 @@ function Preview({ custom, actions }) {
               <section key={field.id}>
                 <h2>{fieldName(field)}</h2>
                 {field.type === 'attachments' ? <FilesBox /> : field.type === 'drawing' ? <PadBox /> : (
-                  <div className={`custom-box ${field.type === 'markdown' ? 'is-tall' : ''}`}>
-                    {field.type === 'markdown' ? <MarkdownPreview source={field.value} /> : field.value}
+                  <div className={`custom-box ${isRich(field) ? 'is-tall' : ''}`}>
+                    {isRich(field) ? <MarkdownPreview source={field.value} /> : field.value}
                   </div>
                 )}
               </section>
@@ -128,14 +134,14 @@ function FieldBlock({ field, grip, place, fresh, onChange, onRemove }) {
             autoFocus={fresh}
             onChange={(e) => set({ name: e.target.value })}
           />
-          {BUILT_IN_KIND[field.id] ? <span className="sm muted">{BUILT_IN_KIND[field.id]}</span> : (
+          {BUILT_IN_KIND[field.type] ? <span className="sm muted">{BUILT_IN_KIND[field.type]}</span> : (
             <select value={field.type} aria-label={`Type of ${label}`} onChange={(e) => set({ type: e.target.value, value: '' })}>
               {FIELD_TYPES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           )}
           <button type="button" className="ghost" aria-label={`Remove ${label}`} title="Remove" onClick={onRemove}><Trash2 size={16} aria-hidden /></button>
         </div>
-        {field.type === 'attachments' ? <FilesBox /> : field.type === 'drawing' ? <PadBox /> : field.type === 'markdown' ? (
+        {field.type === 'attachments' ? <FilesBox /> : field.type === 'drawing' ? <PadBox /> : isRich(field) ? (
           <textarea className="custom-box" rows={3} value={field.value} placeholder="Starting text for new tempos (optional)" aria-label={`Starting text of ${label}`} onChange={(e) => set({ value: e.target.value })} />
         ) : (
           <input className="custom-box" type={INPUT[field.type] || 'text'} step="any" value={field.value} placeholder="Starting value for new tempos (optional)" title="Starting value for new tempos" aria-label={`Starting value of ${label}`} onChange={(e) => set({ value: e.target.value })} />
@@ -149,7 +155,7 @@ function FieldBlock({ field, grip, place, fresh, onChange, onRemove }) {
 export default function CustomizePopup({ id, saved, onClose }) {
   const confirm = useConfirm()
   const { dark } = useDarkMode()
-  const [custom, setCustom] = useState(() => drafts.get(id) || saved || newCustom())
+  const [custom, setCustom] = useState(() => drafts.get(id) || withRows(saved || newCustom()))
   const [tab, setTab] = useState('content')
   const [preview, setPreview] = useState(false)
   const [added, setAdded] = useState(null)
@@ -158,10 +164,9 @@ export default function CustomizePopup({ id, saved, onClose }) {
   const nameRef = useRef(null)
   const closeRef = useRef(null)
   const dirty = drafts.has(id)
-  const repeated = repeatedField(custom)
-  const wrong = !custom.tags.length ? 'Add a tag first.'
-    : repeated ? `Two fields are named “${repeated.name.trim()}” with the same type. Rename or remove one.` : ''
-  const missing = BUILT_IN.filter((f) => !custom.fields.some((x) => x.id === f.id))
+  const wrongField = fieldProblem(custom.fields)
+  const wrong = custom.tags.length ? wrongField : 'Add a tag first.'
+  const missing = BUILT_IN.filter((f) => !custom.fields.some((x) => x.type === f.type))
   const shown = custom.tabs.find((t) => t.id === tab)
 
   const set = (patch) => {
@@ -230,7 +235,8 @@ export default function CustomizePopup({ id, saved, onClose }) {
     store(() => deleteCustom(id))
   }
 
-  const addField = (field) => {
+  const addField = (type) => {
+    const field = withRow(newField(type))
     setAdded(field.id)
     set({ fields: [...custom.fields, field] })
   }
@@ -306,10 +312,10 @@ export default function CustomizePopup({ id, saved, onClose }) {
                       <h2>Add</h2>
                       <div className="row add-row">
                         {FIELD_TYPES.map(([type, label]) => (
-                          <button key={type} type="button" className="add-here" onClick={() => addField(newField(type))}><Plus size={15} aria-hidden /> {label}</button>
+                          <button key={type} type="button" className="add-here" onClick={() => addField(type)}><Plus size={15} aria-hidden /> {label}</button>
                         ))}
                         {missing.map((f) => (
-                          <button key={f.id} type="button" className="add-here" onClick={() => set({ fields: [...custom.fields, f] })}><Plus size={15} aria-hidden /> {f.name}</button>
+                          <button key={f.type} type="button" className="add-here" onClick={() => set({ fields: [...custom.fields, withRow(f)] })}><Plus size={15} aria-hidden /> {f.name}</button>
                         ))}
                       </div>
                       {missing.length > 0 && <p className="sm muted custom-note">Tempos that already have {missing.map((f) => f.name.toLowerCase()).join(' or ')} still show it.</p>}
@@ -337,7 +343,7 @@ export default function CustomizePopup({ id, saved, onClose }) {
           )}
           <div className="create-tempo-foot">
             {saved && <button type="button" className="ghost custom-delete" disabled={busy} onClick={remove}><Trash2 size={15} aria-hidden /> Delete</button>}
-            <span className={`sm custom-status ${problem || repeated ? 'custom-warn' : 'muted'}`} role="status">{problem || wrong || (dirty && saved ? 'Changes not saved yet.' : '')}</span>
+            <span className={`sm custom-status ${problem || (custom.tags.length && wrongField) ? 'custom-warn' : 'muted'}`} role="status">{problem || wrong || (dirty && saved ? 'Changes not saved yet.' : '')}</span>
             <button type="button" className="ghost" disabled={busy} onClick={cancel}>Cancel</button>
             <button type="button" className="primary" disabled={busy || Boolean(wrong) || (saved && !dirty)} onClick={() => store(() => saveCustom(custom))}>{busy ? 'Saving…' : saved ? 'Update' : 'Create'}</button>
           </div>

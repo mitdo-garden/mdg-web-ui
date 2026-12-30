@@ -7,7 +7,7 @@ import { ConfirmProvider } from './components/ConfirmDialog.jsx'
 import CreateTempoDialog from './components/CreateTempoDialog.jsx'
 import CustomizePopup from './components/CustomizePopup.jsx'
 import { FieldsView, filledFields } from './components/TempoFields.jsx'
-import { openCustoms, useCustomFor, useFieldValues, useKnownFields } from './customs.js'
+import { openCustoms, useCustomFor, useFieldValues } from './customs.js'
 import { StoreProvider, useStore } from './store.jsx'
 import { loadGarden } from './tempoApi.js'
 import { custom, field, startService } from './test/service.js'
@@ -17,8 +17,8 @@ vi.mock('./components/MarkdownEditor.jsx', () => ({
   default: ({ value, onChange, onBlur, ariaLabel }) => <textarea aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} />,
 }))
 
-const Words = custom('Words', 'english vocabulary', field('w1', 'Meaning'), field('w2', 'IPA'))
-const Verbs = { ...custom('Verbs', 'english verbs', field('v1', 'meaning', 'text', 'to …'), field('v2', 'Forms')), tabs: Words.tabs.map((t) => ({ ...t, on: t.id !== 'examples' })) }
+const Words = custom('Words', 'english vocabulary', field('Meaning'), field('IPA'))
+const Verbs = { ...custom('Verbs', 'english verbs', field('meaning', 'text', 'to …'), field('Forms')), tabs: Words.tabs.map((t) => ({ ...t, on: t.id !== 'examples' })) }
 const both = ['english', 'verbs', 'vocabulary']
 
 let store
@@ -61,7 +61,7 @@ const noChoice = () => expect(screen.queryByRole('radiogroup')).toBeNull()
 
 describe('the popup of a tempo', () => {
   it('offers the customizations that fit, shows the chosen one at once and saves it', async () => {
-    const service = await show(popup(), { tempo: { fieldValues: { w1: 'to move fast', w2: '/rʌn/' } } })
+    const service = await show(popup(), { tempo: { fieldValues: { meaning: 'to move fast', ipa: '/rʌn/' } } })
     expect(choices()).toEqual(['Words*', 'Verbs'])
     expect(headings()).toEqual(['Tags', 'Content', 'Meaning', 'IPA'])
     await click('Verbs', 'radio')
@@ -78,14 +78,14 @@ describe('the popup of a tempo', () => {
     await click('Words', 'radio')
     expect(screen.getByLabelText('Meaning').value).toBe('to go fast')
     expect(screen.getByLabelText('IPA').value).toBe('/rʌn/')
-    await waitFor(() => expect(service.tempos.get('t').fieldValues).toEqual({ v1: 'to go fast', w2: '/rʌn/' }))
+    await waitFor(() => expect(service.tempos.get('t').fieldValues).toEqual({ meaning: 'to go fast', ipa: '/rʌn/' }))
   })
   it('opens with the saved choice', async () => {
     await show(popup(), { tempo: { customId: 'Verbs' } })
     expect(choices()).toEqual(['Words', 'Verbs*'])
   })
   it('case 1 to 5: tags change what fits, and the tempo keeps what it has', async () => {
-    const service = await show(popup(), { tempo: { customId: 'Verbs', fieldValues: { v2: 'ran, run' } } })
+    const service = await show(popup(), { tempo: { customId: 'Verbs', fieldValues: { forms: 'ran, run' } } })
     await click('Remove vocabulary')
     noChoice()
     expect(screen.getByText('Customized by “Verbs”')).toBeTruthy()
@@ -104,6 +104,7 @@ describe('the popup of a tempo', () => {
   it('case 6: text being written is saved when the choice changes', async () => {
     const service = await show(popup(), { tempo: {} })
     fireEvent.change(await screen.findByLabelText('Meaning'), { target: { value: 'half a' } })
+    fireEvent.blur(screen.getByLabelText('Meaning')) // as a click elsewhere does
     await click('Verbs', 'radio')
     expect(screen.getByLabelText('meaning').value).toBe('half a')
     await waitFor(() => expect(Object.values(service.tempos.get('t').fieldValues)).toEqual(['half a']))
@@ -124,7 +125,7 @@ describe('the popup of a tempo', () => {
     expect(screen.getByText('Customized by “Verbs”')).toBeTruthy()
   })
   it('case 30: a copy has the choice and all texts, also those not shown', async () => {
-    const service = await show(popup(), { tempo: { customId: 'Verbs', fieldValues: { v1: 'fast', w2: '/rʌn/' } } })
+    const service = await show(popup(), { tempo: { customId: 'Verbs', fieldValues: { meaning: 'fast', ipa: '/rʌn/' } } })
     await screen.findByLabelText('meaning')
     await click('Copy as new tempo')
     const copy = within(screen.getByRole('dialog', { name: 'Plant a tempo' }))
@@ -132,7 +133,7 @@ describe('the popup of a tempo', () => {
     while (copy.queryByText('Next')) await act(async () => { fireEvent.click(copy.getByText('Next')) })
     await act(async () => { fireEvent.click(copy.getByText('Plant tempo')) })
     await waitFor(() => expect(service.tempos.get('new')).toMatchObject({ customId: 'Verbs', tags: both }))
-    expect(service.tempos.get('new').fieldValues).toEqual({ v1: 'fast', w2: '/rʌn/' })
+    expect(service.tempos.get('new').fieldValues).toEqual({ meaning: 'fast', ipa: '/rʌn/' })
   })
 })
 
@@ -162,7 +163,7 @@ describe('planting a tempo', () => {
     expect(await plant()).toBe(2) // Review and Reminder; Verbs hides Examples
     await waitFor(() => expect(onClose).toHaveBeenCalled())
     expect(service.tempos.get('new')).toMatchObject({ tags: both, customId: 'Verbs' })
-    expect(service.tempos.get('new').fieldValues).toEqual({ v1: 'to move fast', w2: '/rʌn/' })
+    expect(service.tempos.get('new').fieldValues).toEqual({ meaning: 'to move fast', ipa: '/rʌn/' })
     expect(store.state.tempos.find((t) => t.id === 'new').customId).toBe('Verbs')
   })
   it('case 19: a field nobody touched has the starting text of the chosen one, an emptied one stays empty', async () => {
@@ -191,9 +192,9 @@ describe('planting a tempo', () => {
 it('case 29: review and walk read the same texts for the chosen customization', async () => {
   const Read = () => {
     const custom = useCustomFor(both, 'Verbs')
-    return <FieldsView filled={filledFields(custom, 'text', useFieldValues('t'), useKnownFields())} />
+    return <FieldsView filled={filledFields(custom, 'text', useFieldValues('t'))} />
   }
-  await show(<><Read />{popup()}</>, { tempo: { fieldValues: { w1: 'fast', w2: '/rʌn/' } } })
+  await show(<><Read />{popup()}</>, { tempo: { fieldValues: { meaning: 'fast', ipa: '/rʌn/' } } })
   await waitFor(() => expect([...document.querySelectorAll('.field-view')].map((e) => e.textContent.replace(/\s+/g, ''))).toEqual(['Contenttext', 'meaningfast']))
 })
 
@@ -208,12 +209,14 @@ it('the list of the garden brings the choice', async () => {
 describe('changing a customization', () => {
   // Unsaved changes wait under the id, so each test has its own.
   const edit = (id, onClose = () => {}) => <CustomizePopup id={id} saved={{ ...Words, id }} onClose={onClose} />
-  it('case 17: does not save two fields with the same name and type', async () => {
+  it('case 16 and 17: does not save two fields with the same name, nor one without', async () => {
     await show(edit('one'))
     const names = () => screen.getAllByLabelText('Field name')
     await act(async () => { fireEvent.change(names()[2], { target: { value: ' MEANING' } }) })
     expect(screen.getByText(/Two fields are named “MEANING”/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Update' }).disabled).toBe(true)
+    await act(async () => { fireEvent.change(names()[2], { target: { value: '' } }) })
+    expect(screen.getByText('Give every field a name.')).toBeTruthy()
     await act(async () => { fireEvent.change(names()[2], { target: { value: 'Sound' } }) })
     expect(screen.getByRole('button', { name: 'Update' }).disabled).toBe(false)
   })

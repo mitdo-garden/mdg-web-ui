@@ -2,12 +2,12 @@
 import { vi } from 'vitest'
 
 export const TABS = ['content', 'examples', 'review', 'reminder'].map((id) => ({ id, on: true }))
-export const CONTENT = { id: 'content', name: 'Content', type: 'markdown', value: '' }
-export const field = (id, name = id, type = 'text', value = '') => ({ id, name, type, value })
+export const CONTENT = { name: 'Content', type: 'content', value: '' }
+export const field = (name, type = 'text', value = '') => ({ name, type, value })
 export const custom = (id, tags, ...fields) => ({ id, name: id, tags: tags.split(' '), tabs: TABS, fields: [CONTENT, ...fields], parts: [] })
 
-export function startService({ customs = [], pastFields = [], tempos = [] } = {}) {
-  const service = { customs, pastFields, tempos: new Map(), log: [], fail: null, hold: null, release: () => {} }
+export function startService({ customs = [], tempos = [] } = {}) {
+  const service = { customs, tempos: new Map(), log: [], fail: null, hold: null, release: () => {} }
   const addTempo = (t) => {
     const tempo = {
       content: '', examples: [], tags: [], media: [], confidence: 3, due: '2026-01-01T00:00:00Z', ease: 2.3, intervalDays: 0, scale: 1,
@@ -22,8 +22,8 @@ export function startService({ customs = [], pastFields = [], tempos = [] } = {}
     const [, , id, part] = path.split('/')
     if (id === 'customs') {
       const at = service.customs.findIndex((c) => c.id === part)
-      if (method === 'GET') return [200, { customs: service.customs, pastFields: service.pastFields }]
-      if (method === 'POST') { service.customs = [...service.customs, body]; return [201, body] }
+      if (method === 'GET') return [200, { customs: service.customs }]
+      if (method === 'POST') { const made = { ...body, id: `id${service.customs.length}` }; service.customs = [...service.customs, made]; return [201, made] }
       if (at < 0) return [404, { error: { message: 'Customization was not found.' } }]
       if (method === 'PUT') { service.customs = service.customs.with(at, body); return [200, body] }
       const uses = [...service.tempos.values()].some((t) => t.customId === part)

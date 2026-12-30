@@ -4,9 +4,10 @@
  */
 import { normalizeTag } from './tagSuggest.js'
 
-export const CONTENT_ID = 'content'
-export const ATTACHMENTS_ID = 'attachments'
-const isBuiltIn = (id) => id === CONTENT_ID || id === ATTACHMENTS_ID
+// The types of the two fields every tempo has. All others are known by their name.
+export const CONTENT = 'content'
+export const ATTACHMENTS = 'attachments'
+export const isBuiltIn = (field) => field.type === CONTENT || field.type === ATTACHMENTS
 
 // ---- the customization of a tempo ----
 
@@ -35,86 +36,40 @@ export function choiceFor(customs, tempo, nextTags) {
   return usedCustom(customs, { tags: nextTags, customId: before?.id })?.id || ''
 }
 
-// ---- the same field in several customizations ----
-
-const nameKey = (field) => { const name = normalizeTag(field.name); return name && `${field.type}:${name}` }
-
-/** Fields with the same name and type are the same field. '' for one without a name; the built-in ones match by id. */
-export const fieldKey = (field) => (isBuiltIn(field.id) ? '' : nameKey(field))
-
-/** Every field a tempo can have text for: those of the customizations, then those they had before. */
-export function knownFields(customs, past = []) {
-  const known = customs.flatMap((c) => c.fields).filter((f) => !isBuiltIn(f.id))
-  const ids = new Set(known.map((f) => f.id))
-  return [...known, ...past.filter((f) => !isBuiltIn(f.id) && !ids.has(f.id))]
-}
-
-export const isInk = (text) => String(text || '').startsWith('{"ink":')
-const readable = (field, text) => !text || isInk(text) === (field.type === 'drawing')
+// ---- the texts of a tempo's fields ----
 
 /**
- * The id under which the text of this field is stored on a tempo: its own, or that of the same field elsewhere.
- * `has` tells a text from none; a new tempo also counts a field that was emptied by hand.
+ * What a field is known by, and where a tempo keeps its text: its name, without regard to capitals and spaces.
+ * Names are in small letters here, so the built-in fields, in capitals, are never mixed up with them.
  */
-export function placeOf(field, values, known, has = Boolean) {
-  const ok = (id) => has(values[id]) && readable(field, values[id])
-  if (ok(field.id)) return field.id
-  const key = fieldKey(field)
-  return (key && known.find((f) => f.id !== field.id && fieldKey(f) === key && ok(f.id))?.id) || null
+export const fieldKey = (field) => (isBuiltIn(field) ? field.type.toUpperCase() : normalizeTag(field.name))
+
+export const isInk = (text) => String(text || '').startsWith('{"ink":')
+
+/** Handwriting is never shown as text, nor text as handwriting: such a field is empty until something is written. */
+export function textOf(field, values) {
+  const text = values[fieldKey(field)] ?? ''
+  return isInk(text) === (field.type === 'drawing') ? text : ''
 }
 
-export const textOf = (field, values, known) => values[placeOf(field, values, known)] ?? ''
-
-/** What to store for a new text: under the field's own id, and no longer where it was. So there is one text for both. */
-export function changeText(field, text, values, known, has = Boolean) {
-  const place = placeOf(field, values, known, has)
-  return place && place !== field.id ? { [field.id]: text, [place]: '' } : { [field.id]: text }
-}
-
-/** Labels of the texts a tempo has that these fields do not show. */
-export function hiddenTexts(fields, values, known) {
-  const own = fields.filter((f) => !isBuiltIn(f.id))
-  const shown = new Map(own.map((f) => [placeOf(f, values, known), fieldKey(f)]))
-  const texts = new Map(own.map((f) => [fieldKey(f), textOf(f, values, known)]))
-  const labels = Object.entries(values).filter(([id, text]) => text && !isBuiltIn(id) && !shown.has(id)).map(([id, text]) => {
-    const field = known.find((f) => f.id === id)
-    if (!field?.name.trim()) return 'a field without a name'
-    const key = fieldKey(field)
-    if (key && texts.get(key) === text) return ''
-    return `${key && texts.has(key) ? 'another ' : ''}“${field.name.trim()}”`
-  })
-  return [...new Set(labels.filter(Boolean))]
+/** Names of the texts a tempo has that these fields do not show, as written in a customization if there is one. */
+export function hiddenTexts(fields, values, customs) {
+  const shown = new Set(fields.map(fieldKey))
+  const known = customs.flatMap((c) => c.fields)
+  return Object.keys(values).filter((key) => values[key] && !shown.has(key))
+    .map((key) => `“${known.find((f) => fieldKey(f) === key)?.name.trim() || key}”`)
 }
 
 // ---- saving a customization ----
 
-const WRITTEN = ['text', 'markdown', 'link']
-const keepsText = (a, b) => a === b || (WRITTEN.includes(a) && WRITTEN.includes(b))
-
-/**
- * A field whose type changed to one that cannot show its texts becomes a new field, so that nothing new is written
- * over them. They come back with the old name and type.
- */
-export function renewChangedFields(custom, saved, newId) {
-  const typeWas = new Map((saved?.fields || []).map((f) => [f.id, f.type]))
-  return {
-    ...custom,
-    fields: custom.fields.map((f) => (typeWas.has(f.id) && !keepsText(typeWas.get(f.id), f.type) ? { ...f, id: newId() } : f)),
-  }
-}
-
-/** The fields that `saved` had and `next` (or nothing) has no more. */
-export const lostFields = (saved, next) => (saved?.fields || [])
-  .filter((f) => !isBuiltIn(f.id) && !next?.fields.some((x) => x.id === f.id))
-  .map(({ id, name, type }) => ({ id, name, type }))
-
-/** The name that two fields of one customization share, with the same type. Null if there is none. */
-export function repeatedField(custom) {
+/** Why the fields cannot be saved like this, or ''. */
+export function fieldProblem(fields) {
   const seen = new Set()
-  for (const field of custom.fields) {
-    const key = nameKey(field)
-    if (key && seen.has(key)) return field
+  for (const { name } of fields) {
+    const key = normalizeTag(name)
+    if (!key) return 'Give every field a name.'
+    if (seen.has(key)) return `Two fields are named “${name.trim()}”. Rename or remove one.`
     seen.add(key)
   }
-  return null
+  return ''
 }

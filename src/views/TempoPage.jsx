@@ -6,8 +6,8 @@ import NameInput from '../components/NameInput.jsx'
 import TagPicker from '../components/TagPicker.jsx'
 import { FieldEditor } from '../components/TempoFields.jsx'
 import PartSlot from '../parts.jsx'
-import { fieldName, saveFieldText, sendFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed, useFieldValues, useKnownFields, useSaveProblem } from '../customs.js'
-import { ATTACHMENTS_ID, CONTENT_ID, choiceFor, textOf } from '../fields.js'
+import { fieldName, saveFieldText, sendFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed, useFieldValues, useSaveProblem } from '../customs.js'
+import { ATTACHMENTS, CONTENT, choiceFor, fieldKey, textOf } from '../fields.js'
 import CustomUsed from '../components/CustomUsed.jsx'
 import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
 import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
@@ -105,7 +105,6 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
   const closeRef = useRef(null)
   const customs = useCustoms()
   const customsFailed = useCustomsFailed()
-  const known = useKnownFields()
   const custom = useCustomFor(t?.tags, t?.customId)
   const [tagProblem, setTagProblem] = useState('')
   const fieldValues = useFieldValues(id)
@@ -466,8 +465,8 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
       </section>
 
       {(loading ? custom.fields : shownFields(custom, t)).map((field) => {
-        const key = `${t.id}-${field.id}`
-        if (field.id === ATTACHMENTS_ID) {
+        const key = `${t.id}-${field.type}-${fieldKey(field)}`
+        if (field.type === ATTACHMENTS) {
           return (
             <section key={key} className="card tempo-media-card">
               <h2>{fieldName(field)}{t.media?.length > 0 && ` (${t.media.length})`}</h2>
@@ -475,7 +474,7 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
             </section>
           )
         }
-        const built = field.id === CONTENT_ID
+        const built = field.type === CONTENT
         return (
           <section key={key} className="card tempo-content" aria-busy={loading || undefined}>
             <h2>{fieldName(field)}</h2>
@@ -485,7 +484,7 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
             ) : (
               <FieldEditor
                 field={field}
-                value={(built ? t.content : textOf(field, fieldValues, known)) ?? ''}
+                value={(built ? t.content : textOf(field, fieldValues)) ?? ''}
                 onSave={built ? saveContent : (value) => saveFieldText(t.id, field, value)}
               />
             )}

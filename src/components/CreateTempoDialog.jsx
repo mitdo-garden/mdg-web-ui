@@ -20,8 +20,8 @@ import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import TagPicker from './TagPicker.jsx'
 import { FieldInput } from './TempoFields.jsx'
 import PartSlot, { hasParts } from '../parts.jsx'
-import { fieldName, setFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed, useKnownFields } from '../customs.js'
-import { ATTACHMENTS_ID, CONTENT_ID, choiceFor, placeOf } from '../fields.js'
+import { fieldName, setFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed } from '../customs.js'
+import { ATTACHMENTS, CONTENT, choiceFor, fieldKey, isBuiltIn, textOf } from '../fields.js'
 import CustomUsed from './CustomUsed.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery from './MediaGallery.jsx'
@@ -30,7 +30,7 @@ import { createAndDispatch } from '../garden.js'
 import { exampleText, patchReminder, postExample, postMedia, putTags, tempoApiEnabled, uploadMedia } from '../tempoApi.js'
 import { normalizeTag } from '../tagSuggest.js'
 
-const written = (text) => text != null
+const CONTENT_KEY = fieldKey({ type: CONTENT })
 const DRAFT_ID = 'draft'
 const DRAFT_SEED = hash(DRAFT_ID)
 
@@ -73,22 +73,18 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   }
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState(initialName)
-  // Field id → text. A field that was not touched is not in it, and shows its starting value.
+  // Field key → text. A field that was not touched is not in it, and shows its starting value.
   const [texts, setTexts] = useState(() => ({
     ...Object.fromEntries(Object.entries(initial.fields || {}).filter(([, text]) => text)),
-    ...(initial.content ? { [CONTENT_ID]: String(initial.content) } : {}),
+    ...(initial.content ? { [CONTENT_KEY]: String(initial.content) } : {}),
   }))
   const [tags, setTags] = useState(initialTags)
   const [customId, setCustomId] = useState(initial.customId || '')
   const customs = useCustoms()
   const customsFailed = useCustomsFailed()
-  const known = useKnownFields()
   const custom = useCustomFor(tags, customId)
-  const valueOf = (field) => texts[placeOf(field, texts, known, written)] ?? field.value
-  const write = (field, text) => setTexts((all) => {
-    const { [placeOf(field, all, known, written)]: _moved, ...rest } = all
-    return { ...rest, [field.id]: text }
-  })
+  const valueOf = (field) => (texts[fieldKey(field)] === '' ? '' : textOf(field, texts) || field.value)
+  const write = (field, text) => setTexts((all) => ({ ...all, [fieldKey(field)]: text }))
   const changeTags = (next) => {
     setCustomId(choiceFor(customs, { tags, customId }, next))
     setTags(next)
@@ -96,7 +92,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   const [examples, setExamples] = useState(initialExamples)
   const [exampleDraft, setExampleDraft] = useState('')
   const [media, setMedia] = useState(initialMedia)
-  const fields = shownFields(custom, { content: texts[CONTENT_ID], media })
+  const fields = shownFields(custom, { content: texts[CONTENT_KEY], media })
   const [confidence, setConfidence] = useState(initialConfidence)
   const [dueLocal, setDueLocal] = useState(() => localDueValue(initialDue))
   const [reminder, setReminder] = useState(initialReminder)
@@ -176,17 +172,15 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   const save = async () => {
     if (!validEntityName(name) || busy) return
     const trimmed = clampEntityName(name.trim())
-    const contentField = fields.find((field) => field.id === CONTENT_ID)
+    const contentField = fields.find((field) => field.type === CONTENT)
     const content = contentField ? valueOf(contentField) : ''
     // What was written in fields that are not shown now goes along too.
-    const { [CONTENT_ID]: _content, ...fieldValues } = texts
+    const { [CONTENT_KEY]: _content, ...fieldValues } = texts
     for (const field of fields) {
-      if ([CONTENT_ID, ATTACHMENTS_ID].includes(field.id)) continue
       const text = valueOf(field)
-      delete fieldValues[placeOf(field, texts, known, written)]
-      fieldValues[field.id] = text
+      if (text && !isBuiltIn(field)) fieldValues[fieldKey(field)] = text
     }
-    for (const id of Object.keys(fieldValues)) if (!fieldValues[id]) delete fieldValues[id]
+    for (const key of Object.keys(fieldValues)) if (!fieldValues[key]) delete fieldValues[key]
     // Unknown while the customizations did not load.
     const chosen = customsFailed ? undefined : custom.id || ''
     const exampleTexts = examples.map((text) => text.trim()).filter(Boolean)
@@ -423,8 +417,8 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                   <CustomUsed tags={tags} custom={custom} values={texts} onChoose={setCustomId} />
                 </section>
 
-                {fields.map((field) => (field.id === ATTACHMENTS_ID ? (
-                  <section key={field.id} className="card">
+                {fields.map((field) => (field.type === ATTACHMENTS ? (
+                  <section key={`${field.type}-${fieldKey(field)}`} className="card">
                     <h2>{fieldName(field)}{media.length > 0 && ` (${media.length})`}</h2>
                     <MediaGallery
                       mode="edit"
@@ -443,12 +437,12 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                     />
                   </section>
                 ) : (
-                  <section key={field.id} className="card tempo-content">
+                  <section key={`${field.type}-${fieldKey(field)}`} className="card tempo-content">
                     <h2>{fieldName(field)}</h2>
                     <FieldInput
                       field={field}
                       value={valueOf(field)}
-                      height={field.id === CONTENT_ID ? 240 : 200}
+                      height={field.type === CONTENT ? 240 : 200}
                       onChange={(next) => write(field, next ?? '')}
                     />
                   </section>

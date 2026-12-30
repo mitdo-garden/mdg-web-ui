@@ -3,12 +3,13 @@
  * The rules are in fields.js; here they are stored, by mdg-tempo-svc. A field's text is also kept in this browser until
  * the service has it, so it survives a failed save.
  *
- * custom: { id, name, tags: [], tabs: [{ id, on }], fields: [{ id, name, type, value }], parts: [] }
- * `fields` is the order inside the Content tab. `content` and `attachments` in it are the built-in ones.
- * The `content` field is tempo.content and is never stored here.
+ * custom: { id, name, tags: [], tabs: [{ id, on }], fields: [{ name, type, value }], parts: [] }
+ * `id` is a UUID, made by the service. A field has none: its name says which one it is.
+ * `fields` is the order inside the Content tab. Those of type `content` and `attachments` are the built-in ones.
+ * The text of the `content` field is tempo.content and is never stored here.
  */
 import { useMemo, useSyncExternalStore } from 'react'
-import { ATTACHMENTS_ID, CONTENT_ID, changeText, knownFields, lostFields, renewChangedFields, usedCustom } from './fields.js'
+import { ATTACHMENTS, CONTENT, fieldKey, usedCustom } from './fields.js'
 import { normalizeTag } from './tagSuggest.js'
 import { createCustom, getCustoms, patchFieldValues, putCustom, removeCustom, tempoApiEnabled } from './tempoApi.js'
 
@@ -29,17 +30,17 @@ export const FIELD_TYPES = [
   ['drawing', 'Handwriting'],
 ]
 
-export const contentField = () => ({ id: CONTENT_ID, name: 'Content', type: 'markdown', value: '' })
-export const attachmentsField = () => ({ id: ATTACHMENTS_ID, name: 'Attachments', type: 'attachments', value: '' })
+export const contentField = () => ({ name: 'Content', type: CONTENT, value: '' })
+export const attachmentsField = () => ({ name: 'Attachments', type: ATTACHMENTS, value: '' })
 export const BUILT_IN = [contentField(), attachmentsField()]
 const allTabs = () => TABS.map(([id]) => ({ id, on: true }))
 
 /** What a tempo without a matching customization shows. */
 export const STANDARD = { id: null, name: '', tags: [], tabs: allTabs(), fields: BUILT_IN, parts: [] }
 
-// The service gives these to every user. Here they are for the time before it answers.
+// The service gives these to every user, with an id for each. Here they are for the time before it answers.
 const PRESETS = [{
-  id: 'english-vocabulary',
+  id: '',
   name: 'English vocabulary',
   tags: ['english', 'vocabulary'],
   tabs: allTabs(),
@@ -50,17 +51,16 @@ const PRESETS = [{
 // ---- storage ----
 
 /**
- * customs: oldest first. past: fields they had before; known: these and the present ones.
- * values: texts by tempo and field, with those not saved yet. unsaved: only these. problems: why, by tempo.
+ * customs: oldest first.
+ * values: texts by tempo and field name, with those not saved yet. unsaved: only these. problems: why, by tempo.
  */
-const fresh = () => ({ customs: PRESETS, past: [], known: knownFields(PRESETS), failed: false, values: {}, unsaved: {}, problems: {} })
+const fresh = () => ({ customs: PRESETS, failed: false, values: {}, unsaved: {}, problems: {} })
 const listeners = new Set()
 let user = null
 let data = fresh()
 
 function update(patch) {
   data = { ...data, ...patch }
-  if (patch.customs || patch.past) data.known = knownFields(data.customs, data.past)
   listeners.forEach((tell) => tell())
 }
 
@@ -76,10 +76,9 @@ function clean(raw) {
     name: String(raw.name || ''),
     tags: list(raw.tags).map(normalizeTag).filter(Boolean),
     tabs: tabs.map((t) => ({ id: t.id, on: t.id === 'content' || t.on !== false })),
-    fields: list(raw.fields).filter((f) => f?.id).map((f) => ({
-      id: String(f.id),
+    fields: list(raw.fields).map((f) => ({
       name: String(f.name || ''),
-      type: f.id === ATTACHMENTS_ID ? 'attachments' : FIELD_TYPES.some(([id]) => id === f.type) ? f.type : 'text',
+      type: [CONTENT, ATTACHMENTS].includes(f.type) || FIELD_TYPES.some(([id]) => id === f.type) ? f.type : 'text',
       value: String(f.value ?? ''),
     })),
     parts: list(raw.parts).map(String),
@@ -99,91 +98,37 @@ export async function openCustoms(userId) {
 export async function loadCustoms() {
   const owner = user
   try {
-    let answer = await getCustoms()
-    if (owner === user && await moveOldStorage(owner, list(answer?.customs).map(clean))) answer = await getCustoms()
+    const answer = await getCustoms()
     if (owner !== user) return
-    const past = list(answer?.pastFields).filter((f) => f?.id).map((f) => ({ id: String(f.id), name: String(f.name || ''), type: String(f.type) }))
-    update({ customs: list(answer?.customs).map(clean), past, failed: false })
+    update({ customs: list(answer?.customs).map(clean), failed: false })
   } catch (err) {
     console.error('load customs failed', err)
     if (owner === user) update({ failed: true })
   }
 }
 
-/** Before the service had an API, everything was in this browser. Moves it there once; true if customizations changed. */
-async function moveOldStorage(owner, stored) {
-  const oldKey = `mitdo-tempo-customs-v1:${owner}`
-  let old = null
-  try { old = JSON.parse(localStorage.getItem(oldKey)) } catch { /* unreadable: nothing to move */ }
-  if (!old) return false
-  const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b))
-  const customs = list(old.customs).filter((c) => c?.id).map(clean)
-  let changed = false
-  for (const preset of PRESETS) {
-    const there = stored.find((c) => c.id === preset.id)
-    if (there && same(there, preset) && !customs.some((c) => c.id === preset.id)) {
-      await removeCustom(preset.id).catch((err) => { if (err.code !== 'in_use') throw err })
-      changed = true
-    }
-  }
-  for (const custom of customs) {
-    const there = stored.find((c) => c.id === custom.id)
-    const preset = PRESETS.find((c) => c.id === custom.id)
-    // What the service has wins, unless that is only the preset.
-    if (there ? !preset || !same(there, preset) || same(there, custom) : preset) continue
-    try {
-      await (there ? putCustom(custom) : createCustom(custom))
-      changed = true
-    } catch (err) {
-      if (err.status !== 400) throw err
-      console.error('customization not moved', custom, err)
-    }
-  }
-  if (owner !== user) return false
-  let kept = true
-  for (const [id, values] of Object.entries(old.values || {})) {
-    if (Object.keys(values || {}).length) kept = keep(id, { ...values, ...data.unsaved[id] }) && kept
-  }
-  if (kept) localStorage.removeItem(oldKey)
-  return changed
-}
-
 const subscribe = (tell) => { listeners.add(tell); return () => listeners.delete(tell) }
-const newId = (prefix) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 export const useCustoms = () => useSyncExternalStore(subscribe, () => data.customs)
-/** All fields a tempo can have text for, to find the text of a field and to name those not shown. */
-export const useKnownFields = () => useSyncExternalStore(subscribe, () => data.known)
 export const useCustomsFailed = () => useSyncExternalStore(subscribe, () => data.failed)
 
-export const newCustom = () => ({ ...STANDARD, id: newId('c'), tabs: allTabs() })
+export const newCustom = () => ({ ...STANDARD, id: '', tabs: allTabs() })
 
-/** Create it, or update the one with the same id. Throws if it could not be saved. */
+/** Create it, or update it if it has an id. The service makes the id. Throws if it could not be saved. */
 export async function saveCustom(draft) {
-  const old = data.customs.find((c) => c.id === draft.id)
-  const custom = renewChangedFields(draft, old, () => newId('f'))
-  let saved = custom
-  if (tempoApiEnabled()) {
-    saved = clean(await (old ? putCustom(custom) : createCustom(custom).catch((err) => {
-      // An earlier try got through, but its answer did not.
-      if (err.code === 'conflict') return putCustom(custom)
-      throw err
-    })))
-  }
-  update({
-    customs: old ? data.customs.map((c) => (c.id === saved.id ? saved : c)) : [...data.customs, saved],
-    past: [...data.past, ...lostFields(old, saved)],
-  })
+  const { id, ...rest } = clean(draft)
+  let saved = { ...rest, id: id || `local${Date.now()}` }
+  if (tempoApiEnabled()) saved = clean(await (id ? putCustom(saved) : createCustom(rest)))
+  update({ customs: id ? data.customs.map((c) => (c.id === id ? saved : c)) : [...data.customs, saved] })
 }
 
-/** Throws if it is still saved on a tempo. Texts of its fields that tempos are not showing now stay on them. */
+/** Throws if it is still saved on a tempo. Texts that tempos have in its fields stay on them. */
 export async function deleteCustom(id) {
   if (tempoApiEnabled()) await removeCustom(id).catch((err) => { if (err.status !== 404) throw err })
-  const old = data.customs.find((c) => c.id === id)
-  update({ customs: data.customs.filter((c) => c.id !== id), past: [...data.past, ...lostFields(old)] })
+  update({ customs: data.customs.filter((c) => c.id !== id) })
 }
 
-export const newField = (type) => ({ id: newId('f'), name: '', type, value: '' })
+export const newField = (type) => ({ name: '', type, value: '' })
 
 // ---- the texts of a tempo's fields ----
 
@@ -266,10 +211,7 @@ export function setFieldValues(tempoId, patch) {
   sendFieldValues(tempoId)
 }
 
-/** Save the text of one field. If it was shown from the same field elsewhere, it moves here. */
-export function saveFieldText(tempoId, field, text) {
-  setFieldValues(tempoId, changeText(field, text, data.values[tempoId] || NO_VALUES, data.known))
-}
+export const saveFieldText = (tempoId, field, text) => setFieldValues(tempoId, { [fieldKey(field)]: text })
 
 /** Take the field texts from the service's answer. */
 export function receiveFieldValues(tempo) {
@@ -303,12 +245,12 @@ export const tabShown = (custom, id) => custom.tabs.some((t) => t.id === id && t
 /** Text and files a tempo already has still show, even if its customization leaves them out. */
 export function shownFields(custom, { content, media } = {}) {
   const lost = BUILT_IN.filter((f) => (
-    !custom.fields.some((x) => x.id === f.id) && (f.id === CONTENT_ID ? content?.trim() : media?.length)
+    !custom.fields.some((x) => x.type === f.type) && (f.type === CONTENT ? content?.trim() : media?.length)
   ))
   return lost.length ? [...custom.fields, ...lost] : custom.fields
 }
 
-export const attachmentsName = (custom) => fieldName(custom.fields.find((f) => f.id === ATTACHMENTS_ID) || attachmentsField())
+export const attachmentsName = (custom) => fieldName(custom.fields.find((f) => f.type === ATTACHMENTS) || attachmentsField())
 
 export const customName = (custom) => custom.name.trim() || custom.tags.join(' + ') || 'Untitled'
 

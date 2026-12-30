@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { fieldName, shownFields } from '../customs.js'
-import { ATTACHMENTS_ID, CONTENT_ID, textOf } from '../fields.js'
+import { ATTACHMENTS, CONTENT, fieldKey, textOf } from '../fields.js'
 import HandwritingPad, { HandwritingView } from './Handwriting.jsx'
 import MarkdownEditor from './MarkdownEditor.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
 
 const INPUT = { text: 'text', number: 'number', date: 'date', link: 'url' }
+const isRich = (field) => field.type === 'markdown' || field.type === CONTENT
 
 /** One field, whatever its type. */
 export function FieldInput({ field, value, onChange, onBlur, height = 240 }) {
-  if (field.type === 'markdown') {
+  if (isRich(field)) {
     return <MarkdownEditor value={value} onChange={onChange} onBlur={onBlur} ariaLabel={fieldName(field)} height={height} />
   }
   if (field.type === 'drawing') {
@@ -61,7 +62,7 @@ export function FieldEditor({ field, value, onSave }) {
     <FieldInput
       field={field}
       value={draft}
-      height={field.id === CONTENT_ID ? 280 : 200}
+      height={field.type === CONTENT ? 280 : 200}
       onChange={(next) => {
         dirtyRef.current = true
         draftRef.current = next ?? ''
@@ -78,7 +79,7 @@ function shortDate(value) {
 }
 
 function FieldValue({ field, value, className }) {
-  if (field.type === 'markdown') return <MarkdownPreview source={value} className={className} />
+  if (isRich(field)) return <MarkdownPreview source={value} className={className} />
   if (field.type === 'drawing') return <HandwritingView value={value} label={fieldName(field)} />
   if (field.type === 'link' && /^https?:\/\//i.test(value)) {
     return <p><a href={value} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{value}</a></p>
@@ -87,19 +88,19 @@ function FieldValue({ field, value, className }) {
 }
 
 /** The filled fields to show, in order: [field, value]. */
-export function filledFields(custom, content, values, known) {
+export function filledFields(custom, content, values) {
   return shownFields(custom, { content })
-    .filter((field) => field.id !== ATTACHMENTS_ID)
-    .map((field) => [field, String((field.id === CONTENT_ID ? content : textOf(field, values, known)) ?? '')])
+    .filter((field) => field.type !== ATTACHMENTS)
+    .map((field) => [field, String((field.type === CONTENT ? content : textOf(field, values)) ?? '')])
     .filter(([, value]) => value.trim())
 }
 
 /** Fields to read, in review and in the walk. A lone Content field needs no heading. */
 export function FieldsView({ filled, className }) {
-  const plain = filled.length === 1 && filled[0][0].id === CONTENT_ID
+  const plain = filled.length === 1 && filled[0][0].type === CONTENT
   return filled.map(([field, value]) => (
-    plain ? <FieldValue key={field.id} field={field} value={value} className={className} /> : (
-      <section key={field.id} className="field-view">
+    plain ? <FieldValue key={fieldKey(field)} field={field} value={value} className={className} /> : (
+      <section key={fieldKey(field)} className="field-view">
         <h2>{fieldName(field)}</h2>
         <FieldValue field={field} value={value} className={className} />
       </section>
