@@ -7,7 +7,7 @@ import { ConfirmProvider } from './components/ConfirmDialog.jsx'
 import CreateTempoDialog from './components/CreateTempoDialog.jsx'
 import CustomizePopup from './components/CustomizePopup.jsx'
 import { FieldsView, filledFields } from './components/TempoFields.jsx'
-import { openCustoms, useCustomFor, useFieldValues } from './customs.js'
+import { openCustoms, useCustomFor, useCustoms, useFieldValues } from './customs.js'
 import { StoreProvider, useStore } from './store.jsx'
 import { loadGarden } from './tempoApi.js'
 import { custom, field, startService } from './test/service.js'
@@ -234,19 +234,31 @@ it('the list of the garden brings the choice', async () => {
   expect(dispatch.mock.lastCall[0].tempos[0].customId).toBe('Verbs')
 })
 
+let seen
+const Seen = () => { seen = useCustoms(); return null }
 describe('changing a customization', () => {
   // Unsaved changes wait under the id, so each test has its own.
   const edit = (id, onClose = () => {}) => <CustomizePopup id={id} saved={{ ...Words, id }} onClose={onClose} />
   it('case 16 and 17: does not save two fields with the same name, nor one without', async () => {
     await show(edit('one'))
     const names = () => screen.getAllByLabelText('Field name')
-    await act(async () => { fireEvent.change(names()[2], { target: { value: ' MEANING' } }) })
+    await act(async () => { fireEvent.change(names()[1], { target: { value: ' MEANING' } }) })
     expect(screen.getByText(/Two fields are named “MEANING”/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Update' }).disabled).toBe(true)
-    await act(async () => { fireEvent.change(names()[2], { target: { value: '' } }) })
+    await act(async () => { fireEvent.change(names()[1], { target: { value: '' } }) })
     expect(screen.getByText('Give every field a name.')).toBeTruthy()
-    await act(async () => { fireEvent.change(names()[2], { target: { value: 'Sound' } }) })
+    await act(async () => { fireEvent.change(names()[1], { target: { value: 'Sound' } }) })
     expect(screen.getByRole('button', { name: 'Update' }).disabled).toBe(false)
+  })
+  it('Content is always there: no other name, no way to remove it', async () => {
+    const [content] = Words.fields
+    const saved = { ...Words, id: 'three', fields: [{ ...content, name: ' ' }, ...Words.fields.slice(1)] }
+    const without = { ...Words, id: 'four', fields: Words.fields.slice(1) }
+    await show(<><Seen />{edit('five')}</>, { customs: [saved, without] })
+    expect(seen.map((c) => c.fields.map((f) => f.name))).toEqual([['Content', 'Meaning', 'IPA'], ['Content', 'Meaning', 'IPA']])
+    expect(screen.getAllByLabelText('Field name').map((e) => e.value)).toEqual(['Meaning', 'IPA'])
+    expect(screen.queryByRole('button', { name: 'Remove Content' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Remove IPA' })).toBeTruthy()
   })
   it('the same tags as another one are fine', async () => {
     await show(edit('two'))

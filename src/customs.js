@@ -61,16 +61,19 @@ const without = (map, id) => { const { [id]: _gone, ...rest } = map; return rest
 function clean(raw) {
   const tabs = list(raw.tabs).filter((t) => TAB_LABEL[t?.id])
   for (const [id] of TABS) if (!tabs.some((t) => t.id === id)) tabs.push({ id, on: true })
+  const fields = list(raw.fields).map((f) => ({
+    name: f.type === CONTENT ? 'Content' : String(f.name || ''),
+    type: [CONTENT, ATTACHMENTS].includes(f.type) || FIELD_TYPES.some(([id]) => id === f.type) ? f.type : 'text',
+    value: String(f.value ?? ''),
+  }))
+  // Every tempo has Content, always with this name.
+  if (!fields.some((f) => f.type === CONTENT)) fields.unshift(contentField())
   return {
     id: String(raw.id),
     name: String(raw.name || ''),
     tags: list(raw.tags).map(normalizeTag).filter(Boolean),
     tabs: tabs.map((t) => ({ id: t.id, on: t.id === 'content' || t.on !== false })),
-    fields: list(raw.fields).map((f) => ({
-      name: String(f.name || ''),
-      type: [CONTENT, ATTACHMENTS].includes(f.type) || FIELD_TYPES.some(([id]) => id === f.type) ? f.type : 'text',
-      value: String(f.value ?? ''),
-    })),
+    fields,
     parts: list(raw.parts).map(String),
   }
 }

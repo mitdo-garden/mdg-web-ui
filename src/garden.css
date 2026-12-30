@@ -376,7 +376,7 @@
 .field-block{flex:1;min-width:0}
 .field-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .field-title{flex:1;min-width:0;padding:4px 8px;margin-left:-8px;border:1px solid transparent;background:transparent;font-size:17px}
-.field-title:hover{border-color:var(--line2)}
+input.field-title:hover{border-color:var(--line2)}
 .field-head select{min-width:0;padding:5px 8px;font-size:14px}
 .add-here{border:1px dashed var(--line2);color:var(--accent)}
 .add-here:hover{border-color:var(--accent);background:var(--accentbg)}

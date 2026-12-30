@@ -19,7 +19,7 @@ import TagPicker from './TagPicker.jsx'
 const EXAMPLE = 'An example in your own words.'
 const INPUT = { number: 'number', date: 'date', link: 'url' }
 // The built-in ones keep their type: every tempo already has them.
-const BUILT_IN_KIND = { [CONTENT]: 'Rich text', [ATTACHMENTS]: 'Files' }
+const BUILT_IN_KIND = { [CONTENT]: 'Rich text, always shown', [ATTACHMENTS]: 'Files' }
 const isRich = (field) => field.type === 'markdown' || field.type === CONTENT
 
 // Only for this popup, where names change while you type: which row is which. Not saved.
@@ -125,7 +125,7 @@ function FieldBlock({ field, grip, place, fresh, onChange, onRemove }) {
       </button>
       <div className="field-block">
         <div className="field-head">
-          <input
+          {field.type === CONTENT ? <span className="field-title is-fixed">{label}</span> : <input
             className="field-title"
             value={field.name}
             maxLength={40}
@@ -133,13 +133,15 @@ function FieldBlock({ field, grip, place, fresh, onChange, onRemove }) {
             aria-label="Field name"
             autoFocus={fresh}
             onChange={(e) => set({ name: e.target.value })}
-          />
+          />}
           {BUILT_IN_KIND[field.type] ? <span className="sm muted">{BUILT_IN_KIND[field.type]}</span> : (
             <select value={field.type} aria-label={`Type of ${label}`} onChange={(e) => set({ type: e.target.value, value: '' })}>
               {FIELD_TYPES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           )}
-          <button type="button" className="ghost" aria-label={`Remove ${label}`} title="Remove" onClick={onRemove}><Trash2 size={16} aria-hidden /></button>
+          {field.type !== CONTENT && (
+            <button type="button" className="ghost" aria-label={`Remove ${label}`} title="Remove" onClick={onRemove}><Trash2 size={16} aria-hidden /></button>
+          )}
         </div>
         {field.type === 'attachments' ? <FilesBox /> : field.type === 'drawing' ? <PadBox /> : isRich(field) ? (
           <textarea className="custom-box" rows={3} value={field.value} placeholder="Starting text for new tempos (optional)" aria-label={`Starting text of ${label}`} onChange={(e) => set({ value: e.target.value })} />

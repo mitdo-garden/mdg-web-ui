@@ -7,7 +7,7 @@ import {
 import { textOf } from './fields.js'
 import { saveTags } from './garden.js'
 import { getTempo } from './tempoApi.js'
-import { custom, field, startService } from './test/service.js'
+import { CONTENT, custom, field, startService } from './test/service.js'
 
 const read = (hook, ...args) => renderHook(() => hook(...args)).result.current
 const A = custom('A', 'a', field('Meaning'), field('IPA'))
@@ -33,7 +33,7 @@ describe('customizations', () => {
     const service = await open()
     await saveCustom({ ...newCustom(), tags: ['c'], fields: [{ ...field('Note'), id: 'row1' }] })
     expect(JSON.parse(service.sent(/POST/)[0].replace('POST /tempos/customs ', ''))).not.toHaveProperty('id')
-    expect(service.customs[2].fields).toEqual([field('Note')])
+    expect(service.customs[2].fields).toEqual([CONTENT, field('Note')])
     expect(read(useCustoms).map((c) => c.id)).toEqual(['A', 'B', 'id2'])
     await saveCustom({ ...read(useCustoms)[2], name: 'C' })
     expect(read(useCustoms).map((c) => c.name)).toEqual(['A', 'B', 'C'])
