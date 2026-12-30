@@ -31,12 +31,14 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** �
 
 - The list is a garden and shows tempos only. There is no map position. Beds are computed in the browser from shared tags (`src/beds.js`): a tempo stands in the bed of its most shared tag, tags used once share the mixed border. A bed with more than 24 tempos splits into tag combinations (`aws + ecs`) that keep the topic's flower. Beds are never stored and are not collections.
 - A plant shows real data: growth stage is confidence, drooping is due, straw colour is overdue by more than a day. The flower kind only marks the topic. The garden is 3D only. Clicking a plant opens its detail popup directly, with no card in between. Positions are computed, never saved. Picking is done in screen pixels (`under` in `src/garden3d.js`), and labels too small to read are hidden until the plant is pointed at.
-- Add a tempo by name. Delete sits in the detail popup. Opening a tempo navigates to `/tempos/:id` and shows the detail popup over the current screen. Tabs are `/examples`, `/review`, and `/reminder` on that same popup. Do not place tempos by clicking a canvas.
+- Add a tempo by name. Delete sits in the detail popup. Opening a tempo navigates to `/tempos/:id` and shows the detail popup over the current screen. Tabs are `/content`, `/examples`, `/review`, and `/reminder` on that same popup; without one it opens the first tab it shows. Do not place tempos by clicking a canvas.
 - Tags are lowercase tokens on tempos. The list filter searches tags with `GET /tags` as you type and shows each full name. The tag field on a tempo searches existing tags the same way and can add a new one. Replacing tags with `[]` must stick.
 - On a phone (`max-width:860px` or `max-height:500px`, also in `src/phone.js`) the sidebar becomes a bottom bar, the garden's tools sit in two rows on top, Plant and seasons at the bottom, and an upright screen gets taller bed rows.
 - The create, detail and review popups share one frame (`.tempo-peek.season-popup`), coloured by season in `src/garden.css`. No landscape picture inside a popup.
 - Production uses hash URLs (`/#/review`), so never read `window.location.pathname` or `.search` to find the screen or the filters. Use the router's location, and check navigation on a production build.
-- A tempo tagged both `english` and `vocabulary` (or `vocabolary`) gets a sound button beside its name and each of its examples in the detail popup, the review and the walk. It uses the browser's `speechSynthesis` (`en-US`), with no API. The one slider beside the name sets the speed for the word and its examples (0.4 to 1.5, 1 at first), kept in localStorage only. The tags are fixed in `src/components/SpeakButton.jsx`.
+- "Tempo customize" (`/customize`, never called "layout" in the UI) decides what a tempo shows, by its tags: tab order and which tabs show, the fields and Attachments in Content, and extra components. The page is a list; creating or updating one opens a large popup that looks like the tempo popup and is edited in place, saved with a button. It applies when the tempo has all of its tags, whatever other tags it has; more tags win, then the older one. Without a match the popup is the standard one, and that must not change. Content cannot be hidden, because the tags are there.
+- Customizations (`/tempos/customs`) and the text of their fields (`fieldValues` on a tempo, saved with `PATCH /tempos/:id/fields`) are stored by mdg-tempo-svc. Only `src/customs.js` handles them. A text stays in localStorage (`mitdo-tempo-unsaved-v1:<user id>:<tempo id>`) until the service has it, and is sent again on the next visit, on reconnect or with "Try again"; the tempo popup says so meanwhile. Load a tempo through `loadWithFields`, so its texts arrive with it. The `content` field is always `tempo.content`; never move or copy it, and always show it when it has text. Attachments likewise always show when there are any.
+- Extra components are written in code and listed in `src/parts.jsx`; a customization only switches them on. The first two say the word and its examples aloud with the browser's `speechSynthesis` (`en-US`). One slider beside the name sets the speed for both (0.4 to 1.5, 1 at first), kept in localStorage only.
 - Confidence is the growth stage, the meter color and the 1–5 control. Do not add a sentence that restates it.
 - Dark mode is the sidebar switch (`theme`: `light` | `dark` | `system`). Persist it. `system` follows the device until the user flips the switch.
 - Filters sit in one bar above the list. Review opens on `/review` over that list.
@@ -68,6 +70,14 @@ src/components/MediaGallery.jsx attachments: pictures, video, sound, files, full
 src/components/SeasonPicker.jsx season choice in the garden and on sign-in
 src/components/SeasonFrame.jsx season trim and coloured top band of the create, detail and review popups
 src/components/GrowthPicker.jsx confidence 1–5 as growth stages
+src/customs.js        tempo customize: customizations by tag and the text of their fields; storage and matching
+src/parts.jsx         extra components a customization can switch on
+src/views/CustomizeView.jsx    /customize: the list
+src/components/CustomizePopup.jsx /customize/:id: the popup edited in place, with a preview
+src/components/TempoFields.jsx one field to edit or read, by type
+src/components/Handwriting.jsx handwriting field: pen, highlighter, eraser, colours; stored as lines in the field's text
+src/components/SortableList.jsx rows or tabs ordered by dragging or arrow keys
+src/components/TagPicker.jsx   tags with search, used by the popups and Tempo customize
 src/components/SpeakButton.jsx says an English word aloud
 src/components/NameInput.jsx   tempo name as the popup title, edited in place
 src/garden3d.js       three.js scene; layout, plants, camera, picking

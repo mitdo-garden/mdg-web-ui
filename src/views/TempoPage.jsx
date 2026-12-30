@@ -3,7 +3,10 @@ import { createPortal } from 'react-dom'
 import { CopyPlus, Loader2, Sparkles, Trash2, X } from 'lucide-react'
 import GrowthPicker from '../components/GrowthPicker.jsx'
 import NameInput from '../components/NameInput.jsx'
-import SpeakButton from '../components/SpeakButton.jsx'
+import TagPicker from '../components/TagPicker.jsx'
+import { FieldEditor } from '../components/TempoFields.jsx'
+import PartSlot from '../parts.jsx'
+import { ATTACHMENTS_ID, CONTENT_ID, customName, fieldName, sendFieldValues, setFieldValues, shownFields, shownTabs, useFieldValues, useCustomFor, useSaveProblem, valueFor } from '../customs.js'
 import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
 import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
 import { useStore } from '../store.jsx'
@@ -11,7 +14,6 @@ import { CHANNELS, MODES, generateExample, clampEntityName, scaleForName } from 
 import { selectTempo } from '../selectors.js'
 import MediaGallery from '../components/MediaGallery.jsx'
 import Burst from '../components/Burst.jsx'
-import MarkdownEditor from '../components/MarkdownEditor.jsx'
 import DueBadge from '../components/DueBadge.jsx'
 import CreateTempoDialog from '../components/CreateTempoDialog.jsx'
 import { useConfirm } from '../components/ConfirmDialog.jsx'
@@ -20,7 +22,6 @@ import {
   applyScheduleToStore,
   deleteExample,
   deleteMedia,
-  ensureTempoDetail,
   exampleId,
   exampleText,
   generateExampleApi,
@@ -34,58 +35,14 @@ import {
   uploadMedia,
   tryTempo,
 } from '../tempoApi.js'
-import { apiUpdateTempo, deleteAndDispatch } from '../garden.js'
+import { apiUpdateTempo, deleteAndDispatch, ensureTempoDetail } from '../garden.js'
 import { ExampleList } from '../components/InlineExample.jsx'
-import TagSearchStatus from '../components/TagSearchStatus.jsx'
-import { buildTagChoices, normalizeTag, useTagLookup } from '../tagSuggest.js'
 
 function ContentLoading() {
   return (
     <div className="detail-loading" role="status" aria-label="Loading content">
       <Loader2 className="spin" size={22} aria-hidden />
     </div>
-  )
-}
-
-function ContentEditor({ content, onSave }) {
-  const [draft, setDraft] = useState(content ?? '')
-  const draftRef = useRef(content ?? '')
-  const savedRef = useRef(content ?? '')
-  const dirtyRef = useRef(false)
-  const onSaveRef = useRef(onSave)
-  onSaveRef.current = onSave
-
-  useEffect(() => {
-    if (dirtyRef.current) return
-    const next = content ?? ''
-    if (next === draftRef.current) return
-    draftRef.current = next
-    savedRef.current = next
-    setDraft(next)
-  }, [content])
-
-  const flush = () => {
-    const next = draftRef.current ?? ''
-    if (next === savedRef.current) return
-    savedRef.current = next
-    dirtyRef.current = false
-    onSaveRef.current(next)
-  }
-
-  useEffect(() => () => flush(), [])
-
-  return (
-    <MarkdownEditor
-      value={draft}
-      onChange={(v) => {
-        dirtyRef.current = true
-        draftRef.current = v
-        setDraft(v)
-      }}
-      onBlur={flush}
-      ariaLabel="Content"
-      height={280}
-    />
   )
 }
 
@@ -131,31 +88,27 @@ function NameField({ name, onSave }) {
   )
 }
 
-const TABS = [
-  ['content', 'Content'],
-  ['examples', 'Examples'],
-  ['review', 'Review'],
-  ['reminder', 'Reminder'],
-]
-
-export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
+export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
   const { state, dispatch } = useStore()
   const { dark } = useDarkMode()
   const t = selectTempo(state, id)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(() => Boolean(tempoApiEnabled() && id && !t?.detailLoaded))
-  const [custom, setCustom] = useState('')
+  const [exampleDraft, setExampleDraft] = useState('')
   const [burst, setBurst] = useState(0)
   const [saved, setSaved] = useState(false)
-  const [tagDraft, setTagDraft] = useState('')
-  const [tagOpen, setTagOpen] = useState(false)
   const [copyOpen, setCopyOpen] = useState(false)
   const copyRef = useRef(false)
   copyRef.current = copyOpen
   const confirm = useConfirm()
   const closeRef = useRef(null)
-  const [tagHi, setTagHi] = useState(0)
-  const tagLookup = useTagLookup(tagOpen, tagDraft)
+  const custom = useCustomFor(t?.tags)
+  const fieldValues = useFieldValues(id)
+  const saveProblem = useSaveProblem(id)
+  const [attempt, setAttempt] = useState(0)
+  const tabList = shownTabs(custom)
+  // A link to a tab this customization hides opens the first one.
+  const tab = tabList.some(([tabId]) => tabId === wantedTab) ? wantedTab : tabList[0][0]
 
   useEffect(() => {
     const prev = document.body.style.overflow
@@ -174,7 +127,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
     }
   }, [onBack])
 
-  useEffect(() => { setTagDraft(''); setTagOpen(false); setTagHi(0); setCustom(''); setCopyOpen(false) }, [id])
+  useEffect(() => { setExampleDraft(''); setCopyOpen(false) }, [id])
 
   useEffect(() => {
     let active = true
@@ -192,7 +145,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, t?.detailLoaded])
+  }, [id, t?.detailLoaded, attempt])
 
   const bed = t && groupBeds(state.tempos).find((b) => b.tempos.some((x) => x.id === t.id))
   const shell = (title, body, actions = null, nav = null) => createPortal(
@@ -218,7 +171,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
             {t && (
               <div className="speak-line">
                 <NameField key={t.id} name={t.name ?? ''} onSave={saveName} />
-                <SpeakButton key={`speak-${t.id}`} text={t.name} tags={t.tags} />
+                <PartSlot key={`parts-${t.id}`} slot="name" custom={custom} text={t.name} />
               </div>
             )}
             {t && <p className="popup-meta"><b>{bed.name}</b> {waterLabel(t)}</p>}
@@ -243,7 +196,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
 
   const tabs = (
     <div className="tabs" role="tablist" aria-label="Tempo">
-      {TABS.map(([tabId, label]) => (
+      {tabList.map(([tabId, label]) => (
         <button
           key={tabId}
           type="button"
@@ -273,7 +226,6 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
     return shell('Tempo', <p className="muted">This tempo is gone.</p>)
   }
 
-  const { tempos } = state
 
   const saveName = (name) => {
     dispatch({ type: 'updateTempo', id: t.id, patch: { name, scale: scaleForName(name) } })
@@ -311,9 +263,9 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
 
   const addCustom = async (e) => {
     e.preventDefault()
-    if (!custom.trim()) return
-    const text = custom.trim()
-    setCustom('')
+    if (!exampleDraft.trim()) return
+    const text = exampleDraft.trim()
+    setExampleDraft('')
     let created = null
     if (tempoApiEnabled()) {
       created = await tryTempo(() => postExample(t.id, text))
@@ -344,23 +296,9 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
   }
 
   const tags = t.tags || []
-  const tagChoices = buildTagChoices({
-    query: tagDraft,
-    existing: tags,
-    found: tagLookup.found,
-    local: tempos.flatMap((item) => item.tags || []),
-    settled: tagLookup.settled,
-  })
-  const tagIndex = Math.min(tagHi, Math.max(0, tagChoices.length - 1))
-  const tagMenuOpen = tagOpen && (tagChoices.length > 0 || tagLookup.loading)
 
-  const commitTag = async (raw) => {
-    const next = normalizeTag(raw)
-    setTagDraft('')
-    setTagOpen(false)
-    setTagHi(0)
-    if (!next || tags.some((tag) => normalizeTag(tag) === next)) return
-    const nextTags = [...tags, next]
+  const addTag = async (tag) => {
+    const nextTags = [...tags, tag]
     dispatch({ type: 'update', id: t.id, patch: { tags: nextTags } })
     if (tempoApiEnabled()) await tryTempo(() => putTags(t.id, nextTags))
   }
@@ -369,12 +307,6 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
     const nextTags = tags.filter((x) => x !== tag)
     dispatch({ type: 'update', id: t.id, patch: { tags: nextTags } })
     if (tempoApiEnabled()) await tryTempo(() => putTags(t.id, nextTags))
-  }
-
-  const addTag = (e) => {
-    e.preventDefault()
-    const choice = tagOpen && tagChoices[tagIndex]
-    commitTag(choice ? choice.label : tagDraft)
   }
 
   const rate = async (n) => {
@@ -493,11 +425,11 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
           </div>
           <ExampleList
             examples={t.examples || []}
-            tags={t.tags}
+            custom={custom}
             onSave={saveEx}
             onDelete={removeEx}
-            addValue={custom}
-            onAddChange={setCustom}
+            addValue={exampleDraft}
+            onAddChange={setExampleDraft}
             onAdd={addCustom}
             addPlaceholder="Write your own example"
           />
@@ -521,72 +453,42 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
         <div className="stack">
       <section className="card">
         <h2>Tags</h2>
-      <div className="tag-row" aria-label="Tags">
-        {tags.map((tag) => (
-          <span key={tag}>
-            {tag}
-            <button type="button" className="tag-x" aria-label={`Remove ${tag}`} onClick={() => removeTag(tag)}>×</button>
-          </span>
-        ))}
-        <form className="tag-add" onSubmit={addTag}>
-          <input
-            value={tagDraft}
-            onChange={(e) => { setTagDraft(e.target.value); setTagHi(0); setTagOpen(true) }}
-            onFocus={() => setTagOpen(true)}
-            onBlur={() => setTagOpen(false)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setTagOpen(true); setTagHi((n) => Math.min(tagChoices.length - 1, n + 1)) }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setTagHi((n) => Math.max(0, n - 1)) }
-              else if (e.key === 'Escape' && tagOpen) { e.stopPropagation(); setTagOpen(false) }
-            }}
-            placeholder="Add a tag"
-            aria-label="New tag"
-            role="combobox"
-            aria-expanded={tagMenuOpen}
-            aria-autocomplete="list"
-            aria-controls="tag-choices"
-          />
-          {tagMenuOpen && (
-            <ul className="tag-menu" id="tag-choices" role="listbox" aria-busy={tagLookup.loading || undefined}>
-              {tagLookup.loading && <TagSearchStatus />}
-              {tagChoices.map((choice, i) => (
-                <li key={choice.create ? `new:${choice.label}` : choice.label} role="presentation">
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={i === tagIndex}
-                    className={i === tagIndex ? 'on' : ''}
-                    onMouseDown={(e) => { e.preventDefault(); commitTag(choice.label) }}
-                    onMouseEnter={() => setTagHi(i)}
-                  >
-                    {choice.create ? `Add “${choice.label}”` : choice.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </form>
-      </div>
+        <TagPicker tags={tags} onAdd={addTag} onRemove={removeTag} />
+        {custom.id && <p className="sm muted custom-used">Customized by “{customName(custom)}”</p>}
+        {saveProblem && (
+          <p className="sm custom-note custom-warn" role="alert">
+            Your last changes are only in this browser. {saveProblem} <button type="button" onClick={() => sendFieldValues(t.id)}>Try again</button>
+          </p>
+        )}
       </section>
 
-      <section className="card tempo-content" aria-busy={loading || undefined}>
-        <h2>Content</h2>
-        {loading
-          ? <ContentLoading />
-          : <ContentEditor key={t.id} content={t.content ?? ''} onSave={saveContent} />}
-      </section>
-
-      <section className="card tempo-media-card">
-        <h2>Attachments{t.media?.length > 0 && ` (${t.media.length})`}</h2>
-        <MediaGallery
-          key={t.id}
-          mode="edit"
-          tempoId={t.id}
-          items={t.media}
-          onAdd={onAddMedia}
-          onRemove={onRemoveMedia}
-        />
-      </section>
+      {(loading ? custom.fields : shownFields(custom, t)).map((field) => {
+        const key = `${t.id}-${field.id}`
+        if (field.id === ATTACHMENTS_ID) {
+          return (
+            <section key={key} className="card tempo-media-card">
+              <h2>{fieldName(field)}{t.media?.length > 0 && ` (${t.media.length})`}</h2>
+              <MediaGallery mode="edit" tempoId={t.id} items={t.media} onAdd={onAddMedia} onRemove={onRemoveMedia} />
+            </section>
+          )
+        }
+        const built = field.id === CONTENT_ID
+        return (
+          <section key={key} className="card tempo-content" aria-busy={loading || undefined}>
+            <h2>{fieldName(field)}</h2>
+            {/* Never an empty editor for text that did not load: saving it would replace that text. */}
+            {loading ? <ContentLoading /> : tempoApiEnabled() && !t.detailLoaded ? (
+              <p className="muted">This did not load. <button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>
+            ) : (
+              <FieldEditor
+                field={field}
+                value={(built ? t.content : valueFor(field, fieldValues[field.id])) ?? ''}
+                onSave={built ? saveContent : (value) => setFieldValues(t.id, { [field.id]: value })}
+              />
+            )}
+          </section>
+        )
+      })}
         </div>
       )}
       {copyOpen && (
@@ -595,6 +497,7 @@ export default function TempoPage({ id, tab = 'content', onTab, onBack }) {
           initialDraft={{
             name: t.name,
             content: t.content,
+            fields: fieldValues,
             tags: t.tags,
             examples: t.examples,
             media: t.media,

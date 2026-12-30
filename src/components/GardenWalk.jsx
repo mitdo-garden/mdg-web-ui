@@ -4,12 +4,14 @@ import { ArrowLeft, ArrowRight, Pencil, X } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { useDarkMode } from '../theme.js'
 import { hash } from '../beds.js'
-import { ensureTempoDetail, exampleId, exampleText } from '../tempoApi.js'
+import { ensureTempoDetail } from '../garden.js'
+import { exampleId, exampleText } from '../tempoApi.js'
 import GardenScene from './GardenScene.jsx'
-import MarkdownPreview from './MarkdownPreview.jsx'
 import MediaGallery from './MediaGallery.jsx'
 import Plant from './Plant.jsx'
-import SpeakButton from './SpeakButton.jsx'
+import { FieldsView, filledFields } from './TempoFields.jsx'
+import PartSlot from '../parts.jsx'
+import { tabShown, useFieldValues, useCustomFor } from '../customs.js'
 
 /** Full-screen stroll for showing what you know: one plant and its notes at a time. */
 export default function GardenWalk({ stops, onClose, onOpen }) {
@@ -24,6 +26,8 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
   const stop = stops[at]
   const t = state.tempos.find((x) => x.id === stop.id)
   const last = stops.length - 1
+  const custom = useCustomFor(t?.tags)
+  const filled = filledFields(custom, t?.content, useFieldValues(stop.id))
 
   useEffect(() => {
     let active = true
@@ -68,9 +72,9 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [last, onClose])
 
-  const examples = t?.examples || []
+  const examples = (tabShown(custom, 'examples') && t?.examples) || []
   const loading = t && !t.detailLoaded && failed !== t.id
-  const bare = t && !loading && failed !== t.id && !t.content?.trim() && !examples.length && !t.media?.length
+  const bare = t && !loading && failed !== t.id && !filled.length && !examples.length && !t.media?.length
 
   return createPortal(
     <div className="walk" role="dialog" aria-modal="true" aria-label="Garden walk" tabIndex={-1} ref={rootRef}>
@@ -84,7 +88,7 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
       <article className="walk-notes" ref={notesRef} aria-live="polite" data-color-mode={dark ? 'dark' : 'light'}>
         <div className="speak-line">
           <h1>{t?.name || 'This tempo was removed'}</h1>
-          {t && <SpeakButton key={t.id} text={t.name} tags={t.tags} />}
+          {t && <PartSlot key={t.id} slot="name" custom={custom} text={t.name} />}
         </div>
         {t?.tags?.length > 0 && <div className="tag-row">{t.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
         {loading && <p className="muted">Loading notes…</p>}
@@ -92,7 +96,7 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
           <p className="muted">The notes did not load. <button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>
         )}
         {bare && <p className="muted">No notes on this one yet.</p>}
-        <MarkdownPreview source={t?.content} className="walk-md" />
+        {t && <FieldsView filled={filled} className="walk-md" />}
         {examples.length > 0 && (
           <section>
             <h2>In practice</h2>
@@ -100,7 +104,7 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
               {examples.map((ex, i) => (
                 <li key={exampleId(ex) || i}>
                   {exampleText(ex)}
-                  <SpeakButton text={exampleText(ex)} tags={t.tags} label={`Listen to example ${i + 1}`} slider={false} />
+                  <PartSlot slot="example" custom={custom} text={exampleText(ex)} index={i} />
                 </li>
               ))}
             </ul>

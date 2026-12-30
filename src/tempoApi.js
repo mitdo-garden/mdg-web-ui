@@ -156,20 +156,6 @@ export function getTempo(id) {
   return tempoJson(`/tempos/${encodeURIComponent(id)}`)
 }
 
-/**
- * Load full tempo detail once and cache on the store (`detailLoaded`).
- * Hover → peek → page share this so the same id is not fetched three times.
- */
-export async function ensureTempoDetail(dispatch, id, local = {}) {
-  if (!id) return local
-  if (local.detailLoaded) return local
-  if (!tempoApiEnabled()) return local
-  const api = await getTempo(id)
-  const merged = { ...apiTempoToStore(api, local), detailLoaded: true }
-  dispatch({ type: 'hydrateTempo', tempo: merged })
-  return merged
-}
-
 export function createTempo(body) {
   return tempoJson('/tempos', { method: 'POST', body: JSON.stringify(body) })
 }
@@ -190,6 +176,32 @@ export function putTags(id, tags) {
     method: 'PUT',
     body: JSON.stringify({ tags }),
   })
+}
+
+/** Changes only the fields it names; an empty text removes one. */
+export function patchFieldValues(id, values) {
+  return tempoJson(`/tempos/${encodeURIComponent(id)}/fields`, {
+    method: 'PATCH',
+    body: JSON.stringify({ values }),
+  })
+}
+
+// ---- Tempo customize ----
+
+export function getCustoms() {
+  return tempoJson('/tempos/customs')
+}
+
+export function createCustom(custom) {
+  return tempoJson('/tempos/customs', { method: 'POST', body: JSON.stringify(custom) })
+}
+
+export function putCustom(custom) {
+  return tempoJson(`/tempos/customs/${encodeURIComponent(custom.id)}`, { method: 'PUT', body: JSON.stringify(custom) })
+}
+
+export function removeCustom(id) {
+  return tempoJson(`/tempos/customs/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export function searchTags(q) {

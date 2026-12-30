@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Volume2 } from 'lucide-react'
-import { normalizeTag } from '../tagSuggest.js'
-
-// MVP: fixed tags. "vocabolary" is accepted too, since tags are typed by hand.
-const ENGLISH = 'english'
-const VOCABULARY = ['vocabulary', 'vocabolary']
 
 const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
 
@@ -34,25 +29,20 @@ function useRate() {
   }, () => rate)
 }
 
-function isEnglishWord(tags) {
-  const names = (tags || []).map(normalizeTag)
-  return names.includes(ENGLISH) && VOCABULARY.some((tag) => names.includes(tag))
-}
-
 /**
- * Says the tempo's name, or one of its examples, aloud. Shown only on tempos tagged english + vocabulary.
+ * Says the tempo's name, or one of its examples, aloud. Tempo customize switches it on (src/parts.jsx).
  * Examples go without the slider: they follow the speed set beside the name.
  */
-export default function SpeakButton({ text, tags, label, slider = true }) {
+export default function SpeakButton({ text, label, slider = true }) {
   const word = (text || '').trim()
-  const show = canSpeak && Boolean(word) && isEnglishWord(tags)
+  const show = canSpeak && Boolean(word)
   const [speaking, setSpeaking] = useState(false)
   const speed = useRate()
   const byPointer = useRef(false)
   const sliderRef = useRef(null)
   const sayingRef = useRef(null)
 
-  // Leaving the text, or removing its tags, stops its voice, but not that of another button.
+  // Leaving the text, or switching this off, stops its voice, but not that of another button.
   useEffect(() => {
     if (!show) return undefined
     return () => {

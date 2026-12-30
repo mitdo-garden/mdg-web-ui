@@ -5,13 +5,12 @@ export const paths = {
   review: '/review',
   reviewTempo: (id) => `/review/${encodeURIComponent(id)}`,
   track: '/track',
+  customize: '/customize',
+  customizeOne: (id) => `/customize/${encodeURIComponent(id)}`,
   profile: '/profile',
   tempo: (id) => `/tempos/${encodeURIComponent(id)}`,
-  tempoTab: (id, tab) => (
-    tab && tab !== 'content'
-      ? `/tempos/${encodeURIComponent(id)}/${tab}`
-      : `/tempos/${encodeURIComponent(id)}`
-  ),
+  // Without a tab the popup opens on the first tab the tempo shows.
+  tempoTab: (id, tab) => `/tempos/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`,
 }
 
 /** Path for a tempo id. */
@@ -78,6 +77,7 @@ export function mapSearch({ q = '', tags, tag = '', due = false } = {}) {
 /** Sidebar section for the current location. */
 export function navSection(pathname, fromPath) {
   if (pathname.startsWith('/track')) return 'track'
+  if (pathname.startsWith('/customize')) return 'customize'
   if (pathname.startsWith('/profile')) return 'profile'
   if (pathname.startsWith('/tempos')) {
     if (typeof fromPath === 'string' && fromPath.startsWith('/track')) return 'track'

@@ -17,14 +17,16 @@ import DueBadge from './DueBadge.jsx'
 import GrowthPicker from './GrowthPicker.jsx'
 import NameInput from './NameInput.jsx'
 import { Garland, SeasonBand } from './SeasonFrame.jsx'
-import MarkdownEditor from './MarkdownEditor.jsx'
+import TagPicker from './TagPicker.jsx'
+import { FieldInput } from './TempoFields.jsx'
+import PartSlot, { hasParts } from '../parts.jsx'
+import { ATTACHMENTS_ID, CONTENT_ID, customName, fieldName, setFieldValues, shownFields, shownTabs, useCustomFor, valueFor } from '../customs.js'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery from './MediaGallery.jsx'
 import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
 import { createAndDispatch } from '../garden.js'
 import { exampleText, patchReminder, postExample, postMedia, putTags, tempoApiEnabled, uploadMedia } from '../tempoApi.js'
-import TagSearchStatus from './TagSearchStatus.jsx'
-import { buildTagChoices, normalizeTag, useTagLookup } from '../tagSuggest.js'
+import { normalizeTag } from '../tagSuggest.js'
 
 const DRAFT_ID = 'draft'
 const DRAFT_SEED = hash(DRAFT_ID)
@@ -43,7 +45,6 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   const nameRef = useRef(null)
   const initial = initialDraft && typeof initialDraft === 'object' ? initialDraft : {}
   const initialName = clampEntityName(String(initial.name || ''))
-  const initialContent = String(initial.content || '')
   const initialTags = Array.isArray(initial.tags)
     ? initial.tags.map((tag) => normalizeTag(tag)).filter(Boolean)
     : []
@@ -69,17 +70,22 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   }
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState(initialName)
-  const [content, setContent] = useState(initialContent)
+  // Field id → text. A field that was not touched shows its starting value.
+  const [written, setWritten] = useState(() => ({
+    ...(initial.fields || {}),
+    ...(initial.content ? { [CONTENT_ID]: String(initial.content) } : {}),
+  }))
   const [tags, setTags] = useState(initialTags)
-  const [tagDraft, setTagDraft] = useState('')
-  const [tagOpen, setTagOpen] = useState(false)
-  const [tagHi, setTagHi] = useState(0)
+  const custom = useCustomFor(tags)
+  const valueOf = (field) => (field.id === CONTENT_ID ? written[CONTENT_ID] : written[field.id] && valueFor(field, written[field.id])) ?? field.value
   const [examples, setExamples] = useState(initialExamples)
   const [exampleDraft, setExampleDraft] = useState('')
   const [media, setMedia] = useState(initialMedia)
+  const fields = shownFields(custom, { content: written[CONTENT_ID], media })
   const [confidence, setConfidence] = useState(initialConfidence)
   const [dueLocal, setDueLocal] = useState(() => localDueValue(initialDue))
   const [reminder, setReminder] = useState(initialReminder)
+  // Always starts on Content: the tags there choose the customization.
   const [tab, setTab] = useState('content')
   const [seenTabs, setSeenTabs] = useState(() => new Set(['content']))
 
@@ -92,11 +98,12 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
       return next
     })
   }
-  const unseen = CREATE_TABS.find(([id]) => !seenTabs.has(id))
+  const tabList = shownTabs(custom)
+  const unseen = tabList.find(([id]) => !seenTabs.has(id))
   const readyToCreate = !unseen
 
   const dirty = Boolean(
-    name.trim() || content.trim() || tags.length || examples.length || media.length || exampleDraft.trim() || tagDraft.trim(),
+    name.trim() || Object.values(written).some((text) => text.trim()) || tags.length || examples.length || media.length || exampleDraft.trim(),
   )
 
   const requestClose = async () => {
@@ -133,26 +140,6 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirty, busy])
 
-  const tagLookup = useTagLookup(tagOpen, tagDraft)
-  const tagChoices = buildTagChoices({
-    query: tagDraft,
-    existing: tags,
-    found: tagLookup.found,
-    local: (state.tempos || []).flatMap((t) => t.tags || []),
-    settled: tagLookup.settled,
-  })
-  const tagIndex = Math.min(tagHi, Math.max(0, tagChoices.length - 1))
-  const tagMenuOpen = tagOpen && (tagChoices.length > 0 || tagLookup.loading)
-
-  const commitTag = (raw) => {
-    const next = normalizeTag(raw)
-    setTagDraft('')
-    setTagOpen(false)
-    setTagHi(0)
-    if (!next || tags.some((tag) => normalizeTag(tag) === next)) return
-    setTags((list) => [...list, next])
-  }
-
   const addExample = (e) => {
     e.preventDefault()
     const text = exampleDraft.trim()
@@ -174,13 +161,21 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   const save = async () => {
     if (!validEntityName(name) || busy) return
     const trimmed = clampEntityName(name.trim())
+    const contentField = fields.find((field) => field.id === CONTENT_ID)
+    const content = contentField ? valueOf(contentField) : ''
+    const fieldValues = Object.fromEntries(
+      fields.filter((field) => ![CONTENT_ID, ATTACHMENTS_ID].includes(field.id) && valueOf(field)).map((field) => [field.id, valueOf(field)]),
+    )
     const exampleTexts = examples.map((text) => text.trim()).filter(Boolean)
     const dueIso = new Date(previewDue).toISOString()
     setBusy(true)
     try {
       if (!tempoApiEnabled()) {
+        const id = `t${Date.now()}`
+        setFieldValues(id, fieldValues)
         dispatch({
           type: 'add',
+          id,
           name: trimmed,
           content,
           confidence,
@@ -200,6 +195,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
         confidence,
         due: dueIso,
         scale: scaleForName(trimmed),
+        fieldValues,
       })
       const id = created?.id
       if (!id) throw new Error('Could not create.')
@@ -294,7 +290,11 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
         <div className="tempo-peek-head">
           <div className="tempo-peek-titles">
             <h2 id="create-tempo-title" className="popup-title">Plant a tempo</h2>
-            <NameInput ref={nameRef} value={name} onChange={setName} placeholder="Name this tempo" />
+            {/* The same row as in Tempo customize. Without a component beside it, the name keeps the full width. */}
+            <div className={hasParts(custom, 'name') ? 'speak-line' : undefined}>
+              <NameInput ref={nameRef} value={name} onChange={setName} placeholder="Name this tempo" />
+              <PartSlot slot="name" custom={custom} text={name} />
+            </div>
             <p className="popup-meta"><b>{bed.name}</b> {isDue(previewTempo) ? 'Due now' : waterLabel(previewTempo)}</p>
           </div>
           <div className="tempo-peek-actions">
@@ -304,7 +304,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
           </div>
         </div>
         <div className="tabs" role="tablist" aria-label="Tempo">
-          {CREATE_TABS.map(([id, label]) => (
+          {tabList.map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -325,6 +325,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                 <h2>Examples ({examples.length})</h2>
                 <ExampleList
                   examples={examples}
+                  custom={custom}
                   onSave={({ index, text }) => setExamples((list) => list.map((item, i) => (i === index ? text : item)))}
                   onDelete={(_example, index) => setExamples((list) => list.filter((_, i) => i !== index))}
                   addValue={exampleDraft}
@@ -390,76 +391,44 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
               <div className="stack">
                 <section className="card">
                   <h2>Tags</h2>
-                  <div className="tag-row" aria-label="Tags">
-                    {tags.map((tag) => (
-                      <span key={tag}>
-                        {tag}
-                        <button type="button" className="tag-x" aria-label={`Remove ${tag}`} onClick={() => setTags((list) => list.filter((item) => item !== tag))}>×</button>
-                      </span>
-                    ))}
-                    <form className="tag-add" onSubmit={(e) => { e.preventDefault(); commitTag(tagOpen && tagChoices[tagIndex] ? tagChoices[tagIndex].label : tagDraft) }}>
-                      <input
-                        value={tagDraft}
-                        onChange={(e) => { setTagDraft(e.target.value); setTagHi(0); setTagOpen(true) }}
-                        onFocus={() => setTagOpen(true)}
-                        onBlur={() => setTagOpen(false)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'ArrowDown') { e.preventDefault(); setTagOpen(true); setTagHi((n) => Math.min(tagChoices.length - 1, n + 1)) }
-                          else if (e.key === 'ArrowUp') { e.preventDefault(); setTagHi((n) => Math.max(0, n - 1)) }
-                          else if (e.key === 'Escape') { e.stopPropagation(); setTagOpen(false) }
-                        }}
-                        placeholder="Add a tag"
-                        aria-label="New tag"
-                        role="combobox"
-                        aria-expanded={tagMenuOpen}
-                        aria-autocomplete="list"
-                      />
-                      {tagMenuOpen && (
-                        <ul className="tag-menu" role="listbox" aria-busy={tagLookup.loading || undefined}>
-                          {tagLookup.loading && <TagSearchStatus />}
-                          {tagChoices.map((choice, i) => (
-                            <li key={choice.label} role="presentation">
-                              <button
-                                type="button"
-                                role="option"
-                                aria-selected={i === tagIndex}
-                                className={i === tagIndex ? 'on' : ''}
-                                onMouseDown={(e) => { e.preventDefault(); commitTag(choice.label) }}
-                                onMouseEnter={() => setTagHi(i)}
-                              >
-                                {choice.create ? `Add “${choice.label}”` : choice.label}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </form>
-                  </div>
-                </section>
-
-                <section className="card tempo-content">
-                  <h2>Content</h2>
-                  <MarkdownEditor value={content} onChange={setContent} ariaLabel="Content" height={240} />
-                </section>
-
-                <section className="card">
-                  <h2>Attachments{media.length > 0 && ` (${media.length})`}</h2>
-                  <MediaGallery
-                    mode="edit"
-                    items={media}
-                    onAdd={(item) => {
-                      const next = { ...item, id: `m${Date.now()}` }
-                      if (item.file instanceof File && !item.url) {
-                        next.url = URL.createObjectURL(item.file)
-                        next.fileName = item.file.name
-                        next.sizeBytes = item.file.size
-                        next.mimeType = item.file.type
-                      }
-                      setMedia((list) => [...list, next])
-                    }}
-                    onRemove={(mediaId) => setMedia((list) => list.filter((item) => item.id !== mediaId))}
+                  <TagPicker
+                    tags={tags}
+                    onAdd={(tag) => setTags((list) => [...list, tag])}
+                    onRemove={(tag) => setTags((list) => list.filter((item) => item !== tag))}
                   />
+                  {custom.id && <p className="sm muted custom-used">Customized by “{customName(custom)}”</p>}
                 </section>
+
+                {fields.map((field) => (field.id === ATTACHMENTS_ID ? (
+                  <section key={field.id} className="card">
+                    <h2>{fieldName(field)}{media.length > 0 && ` (${media.length})`}</h2>
+                    <MediaGallery
+                      mode="edit"
+                      items={media}
+                      onAdd={(item) => {
+                        const next = { ...item, id: `m${Date.now()}` }
+                        if (item.file instanceof File && !item.url) {
+                          next.url = URL.createObjectURL(item.file)
+                          next.fileName = item.file.name
+                          next.sizeBytes = item.file.size
+                          next.mimeType = item.file.type
+                        }
+                        setMedia((list) => [...list, next])
+                      }}
+                      onRemove={(mediaId) => setMedia((list) => list.filter((item) => item.id !== mediaId))}
+                    />
+                  </section>
+                ) : (
+                  <section key={field.id} className="card tempo-content">
+                    <h2>{fieldName(field)}</h2>
+                    <FieldInput
+                      field={field}
+                      value={valueOf(field)}
+                      height={field.id === CONTENT_ID ? 240 : 200}
+                      onChange={(next) => setWritten((all) => ({ ...all, [field.id]: next ?? '' }))}
+                    />
+                  </section>
+                )))}
               </div>
             )}
         </div>
@@ -481,10 +450,3 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
     document.body,
   )
 }
-
-const CREATE_TABS = [
-  ['content', 'Content'],
-  ['examples', 'Examples'],
-  ['review', 'Review'],
-  ['reminder', 'Reminder'],
-]

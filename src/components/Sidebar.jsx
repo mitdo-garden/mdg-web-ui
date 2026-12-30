@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Sprout, Bell, Flame, ChevronLeft, ChevronRight, Moon, Sun, LogOut } from 'lucide-react'
+import { Sprout, Bell, LayoutTemplate, Flame, ChevronLeft, ChevronRight, Moon, Sun, LogOut } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { isDue, streak } from '../lib.js'
 import { usePhone } from '../phone.js'
@@ -9,6 +9,7 @@ import { navSection, paths } from '../paths.js'
 
 const NAV = [
   { to: paths.map, id: 'map', label: 'Garden', Icon: Sprout, end: true },
+  { to: paths.customize, id: 'customize', label: 'Tempo customize', short: 'Customize', Icon: LayoutTemplate },
   { to: paths.track, id: 'track', label: 'Reminders', Icon: Bell },
 ]
 
@@ -31,10 +32,10 @@ export default function Sidebar({ collapsed, setCollapsed }) {
     })
     return (
       <nav className="tabbar" aria-label="Navigation">
-        {NAV.map(({ to, id, label, Icon, end }) => (
+        {NAV.map(({ to, id, label, short, Icon, end }) => (
           <NavLink key={id} to={to} end={end} {...tab(id)}>
             <Icon size={21} aria-hidden />
-            <span>{label}</span>
+            <span>{short || label}</span>
             {id === 'map' && due > 0 && <span className="badge">{due}</span>}
           </NavLink>
         ))}

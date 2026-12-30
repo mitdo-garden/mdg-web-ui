@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { ArrowUpRight, X } from 'lucide-react'
 import { useStore } from '../store.jsx'
-import MarkdownPreview from './MarkdownPreview.jsx'
 import { isDue, tone, LEVELS } from '../lib.js'
 import { useDarkMode } from '../theme.js'
 import { paths, readMapSearch } from '../paths.js'
@@ -10,7 +9,9 @@ import { flowerOf, groupBeds, hash, thirstOf, waterLabel } from '../beds.js'
 import Burst from './Burst.jsx'
 import GrowthPicker from './GrowthPicker.jsx'
 import Plant from './Plant.jsx'
-import SpeakButton from './SpeakButton.jsx'
+import { FieldsView, filledFields } from './TempoFields.jsx'
+import PartSlot from '../parts.jsx'
+import { attachmentsName, loadWithFields, tabShown, useFieldValues, useCustomFor } from '../customs.js'
 import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery, { MediaHints } from './MediaGallery.jsx'
@@ -25,6 +26,8 @@ import {
   tempoApiEnabled,
   tryTempo,
 } from '../tempoApi.js'
+
+const NO_TAGS = []
 
 function buildLocalSession(tempos, preferId, tags = []) {
   const selected = (Array.isArray(tags) ? tags : (tags ? [tags] : []))
@@ -130,6 +133,10 @@ export default function ReviewPanel({ onOpen, onClose }) {
       ? { ...reviewQueueItemToStore(queueItem || {}, stored), ...stored, name: stored.name || queueItem?.name }
       : (queueItem ? reviewQueueItemToStore(queueItem) : null))
 
+  const tags = t?.tags || queueItem?.tags || NO_TAGS
+  const custom = useCustomFor(tags)
+  const fieldValues = useFieldValues(currentId)
+
   const detailReady = !tempoApiEnabled() || (currentId ? readyIds.has(currentId) : false)
 
   // Fetch the active (and next) review card on demand.
@@ -142,7 +149,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
       inflightRef.current.add(id)
       if (showSpinner) setDetailLoading(true)
       try {
-        const rt = await tryTempo(() => getReviewTempo(id))
+        const rt = await tryTempo(() => loadWithFields(id, getReviewTempo))
         if (stop) return
         if (rt) {
           const local = state.tempos.find((x) => x.id === id)
@@ -300,8 +307,9 @@ export default function ReviewPanel({ onOpen, onClose }) {
 
   if (!t) return shell('Review', { body: <p className="muted">Couldn’t load this tempo.</p> })
 
-  const examples = (t.examples || []).slice(-3)
-  const tags = t.tags || queueItem?.tags || []
+  const showExamples = tabShown(custom, 'examples')
+  const examples = showExamples ? (t.examples || []).slice(-3) : []
+  const filled = filledFields(custom, t.content, fieldValues)
   const ready = detailReady && !detailLoading
   const bed = beds.find((b) => b.tempos.some((x) => x.id === t.id))
   const kind = flowerOf(bed, t)
@@ -312,7 +320,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
       <div>
         <div className="speak-line">
           <h1>{t.name}</h1>
-          <SpeakButton key={t.id} text={t.name} tags={tags} />
+          <PartSlot key={t.id} slot="name" custom={custom} text={t.name} />
         </div>
         <p className="popup-meta">{bed && <b>{bed.name}</b>} {waterLabel(t)}</p>
       </div>
@@ -376,8 +384,8 @@ export default function ReviewPanel({ onOpen, onClose }) {
                 ) : (
                   <>
                     <div className="review-md" data-color-mode={dark ? 'dark' : 'light'}>
-                      {t.content?.trim() ? (
-                        <MarkdownPreview source={t.content} />
+                      {filled.length ? (
+                        <FieldsView filled={filled} />
                       ) : (
                         <p className="muted">No content yet.</p>
                       )}
@@ -385,7 +393,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
                     {examples.length > 0 && (
                       <section className="review-examples" aria-label="Examples">
                         <h2>Examples</h2>
-                        <ExampleList examples={examples} tags={tags} readOnly />
+                        <ExampleList examples={examples} custom={custom} readOnly />
                       </section>
                     )}
                   </>
@@ -396,20 +404,22 @@ export default function ReviewPanel({ onOpen, onClose }) {
 
           {s.flip && ready && (t.media || []).length > 0 && (
             <section className="review-media-card">
-              <h2>Attachments</h2>
+              <h2>{attachmentsName(custom)}</h2>
               <MediaGallery key={t.id} items={t.media} tempoId={t.id} />
             </section>
           )}
 
-          <ExampleList
-            examples={[]}
-            addValue={example}
-            onAddChange={setExample}
-            onAdd={addExample}
-            addPlaceholder="Write an example in your own words"
-            addLabel="Add example"
-            adding={busy || !ready}
-          />
+          {showExamples && (
+            <ExampleList
+              examples={[]}
+              addValue={example}
+              onAddChange={setExample}
+              onAdd={addExample}
+              addPlaceholder="Write an example in your own words"
+              addLabel="Add example"
+              adding={busy || !ready}
+            />
+          )}
         </>
       ),
       foot: s.flip ? (

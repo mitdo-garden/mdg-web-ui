@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletCon
 import { onSessionExpired } from './api.js'
 import { useStore } from './store.jsx'
 import { clearMeCache, fetchMe } from './auth.js'
+import { openCustoms } from './customs.js'
 import { loadGarden, tempoApiEnabled } from './tempoApi.js'
 import { backgroundLocation, entityPath, navSection, paths, screenPath } from './paths.js'
 import GardenScene from './components/GardenScene.jsx'
@@ -12,6 +13,7 @@ import MapView from './views/MapView.jsx'
 import TempoPage from './views/TempoPage.jsx'
 import TrackView from './views/TrackView.jsx'
 import ProfileView from './views/ProfileView.jsx'
+import CustomizeView from './views/CustomizeView.jsx'
 
 function useOpenEntity() {
   const { state } = useStore()
@@ -64,14 +66,14 @@ function TrackRoute() {
   return <TrackView onOpen={open} />
 }
 
-const TEMPO_TABS = ['examples', 'review', 'reminder']
+const TEMPO_TABS = ['content', 'examples', 'review', 'reminder']
 
 function TempoRoute() {
   const { id, tab } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
   const from = screenPath(location)
-  const active = TEMPO_TABS.includes(tab) ? tab : 'content'
+  const active = TEMPO_TABS.includes(tab) ? tab : null
 
   return (
     <TempoPage
@@ -118,6 +120,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const userId = state.user?.id
+  useEffect(() => { if (!userId) openCustoms(null) }, [userId])
+
   useEffect(() => {
     if (!state.user) loadedFor.current = null
   }, [state.user])
@@ -134,6 +139,8 @@ export default function App() {
     }
     loadedFor.current = key
     setGardenReady(false)
+    // Together, so that no tempo opens before its customization is known. openCustoms never fails.
+    const customs = openCustoms(state.user.id)
     loadGarden(dispatch)
       .catch((err) => {
         console.warn('garden load failed', err)
@@ -145,6 +152,7 @@ export default function App() {
         }
         dispatch({ type: 'replaceGarden', tempos: [], mapMeta: { total: 0, hasMore: false, dueCount: 0 } })
       })
+      .then(() => customs)
       .finally(() => setGardenReady(true))
   }, [ready, state.user, dispatch])
 
@@ -163,6 +171,7 @@ export default function App() {
             <Route path="review/:id" element={<Blank />} />
           </Route>
           <Route path={paths.track} element={<TrackRoute />} />
+          <Route path="/customize/:id?" element={<CustomizeView />} />
           <Route path={paths.profile} element={<ProfileView />} />
           <Route path="*" element={<Navigate to={paths.map} replace />} />
         </Route>
