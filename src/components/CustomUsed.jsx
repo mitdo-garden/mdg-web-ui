@@ -1,5 +1,4 @@
-import { Check } from 'lucide-react'
-import { customName, fieldName, loadCustoms, useCustoms, useCustomsFailed } from '../customs.js'
+import { customName, loadCustoms, useCustoms, useCustomsFailed } from '../customs.js'
 import { fittingCustoms, hiddenTexts } from '../fields.js'
 
 /** Without them a tempo could show the wrong fields, so it says so. */
@@ -12,31 +11,19 @@ export function CustomsFailed() {
   )
 }
 
-/** Under the tags of a tempo: the customization it uses, a choice if several fit, and what it has that is not shown. */
-export default function CustomUsed({ tags, custom, values, onChoose }) {
+/** Under the tags of a tempo: the customization it uses, a way to change it if several fit, and texts that are not shown. */
+export default function CustomUsed({ tags, custom, values, onChange }) {
   const customs = useCustoms()
-  const fitting = fittingCustoms(customs, tags)
   if (useCustomsFailed()) return <CustomsFailed />
   const hidden = hiddenTexts(custom.fields, values, customs)
   return (
     <>
-      {fitting.length > 1 ? (
-        <div className="custom-choice" role="radiogroup" aria-label="Customization of this tempo">
-          <p>Customize with</p>
-          {fitting.map((c) => {
-            const on = c.id === custom.id
-            return (
-              <button key={c.id} type="button" role="radio" aria-checked={on} aria-label={customName(c)} aria-describedby={`custom-fields-${c.id}`} onClick={() => !on && onChoose(c.id)}>
-                <span className="custom-choice-text">
-                  <b>{customName(c)}</b>
-                  <span id={`custom-fields-${c.id}`}>{c.fields.map(fieldName).join(', ')}</span>
-                </span>
-                <span className="custom-choice-mark">{on && <Check size={14} strokeWidth={3} aria-hidden="true" />}</span>
-              </button>
-            )
-          })}
-        </div>
-      ) : custom.id && <p className="sm muted custom-used">Customized by “{customName(custom)}”</p>}
+      {custom.id && (
+        <p className="sm muted custom-used">
+          <span>Customized by “{customName(custom)}”</span>
+          {fittingCustoms(customs, tags).length > 1 && <button type="button" className="custom-change" aria-label="Change the customization" onClick={onChange}>Change</button>}
+        </p>
+      )}
       {hidden.length > 0 && <p className="sm muted custom-used">Not shown here, but kept: {hidden.join(', ')}</p>}
     </>
   )

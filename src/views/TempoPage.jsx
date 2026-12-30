@@ -7,7 +7,8 @@ import TagPicker from '../components/TagPicker.jsx'
 import { FieldEditor } from '../components/TempoFields.jsx'
 import PartSlot from '../parts.jsx'
 import { fieldName, saveFieldText, sendFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed, useFieldValues, useSaveProblem } from '../customs.js'
-import { ATTACHMENTS, CONTENT, choiceFor, fieldKey, textOf } from '../fields.js'
+import { ATTACHMENTS, CONTENT, bringsChoice, choiceFor, fieldKey, fittingCustoms, textOf } from '../fields.js'
+import ChooseCustom from '../components/ChooseCustom.jsx'
 import CustomUsed from '../components/CustomUsed.jsx'
 import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
 import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
@@ -131,7 +132,7 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
     }
   }, [onBack])
 
-  useEffect(() => { setExampleDraft(''); setCopyOpen(false); setTagProblem('') }, [id])
+  useEffect(() => { setExampleDraft(''); setCopyOpen(false); setTagProblem(''); setAsking(''); setAnswered(false) }, [id])
 
   useEffect(() => {
     let active = true
@@ -151,10 +152,18 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, t?.detailLoaded, attempt])
 
-  // A tempo that shows with a customization has it saved, also if nobody chose it: then it counts as using it.
+  // Several fit and none of them is saved: ask, once. `asking` is '', 'first' or 'change'.
+  const [asking, setAsking] = useState('')
+  const [answered, setAnswered] = useState(false)
+  const ready = Boolean(t?.detailLoaded && !loading && !customsFailed)
+  const fitting = ready ? fittingCustoms(customs, t.tags) : []
+  const undecided = !answered && !fitting.some((c) => c.id === t?.customId)
+  const choosing = fitting.length > 1 && (asking || (undecided && 'first'))
+
+  // If only one fits it is saved without asking, so that the tempo counts as using it.
   // Tried once each time it opens. If that fails, the popup looks the same, and the next visit tries again.
   const associated = useRef('')
-  const unsavedChoice = t?.detailLoaded && !loading && !customsFailed && custom.id && custom.id !== t.customId ? `${t.id} ${custom.id}` : ''
+  const unsavedChoice = fitting.length === 1 && custom.id !== t.customId ? `${t.id} ${custom.id}` : ''
   useEffect(() => {
     if (!unsavedChoice || associated.current === unsavedChoice) return
     associated.current = unsavedChoice
@@ -317,7 +326,15 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
     setTagProblem(await saveTags(dispatch, t, { tags: nextTags, customId }))
   }
   // Without the customizations there is nothing to choose from: the tempo keeps its choice.
-  const withChoice = (nextTags) => changeTags(nextTags, customsFailed ? t.customId : choiceFor(customs, t, nextTags))
+  const withChoice = (nextTags) => {
+    if (!customsFailed && bringsChoice(customs, t, nextTags)) setAsking('first')
+    changeTags(nextTags, customsFailed ? t.customId : choiceFor(customs, t, nextTags))
+  }
+  const choose = (customId) => {
+    setAsking('')
+    setAnswered(true)
+    if (customId !== t.customId) changeTags(tags, customId)
+  }
   const addTag = (tag) => withChoice([...tags, tag])
   const removeTag = (tag) => withChoice(tags.filter((x) => x !== tag))
 
@@ -467,7 +484,7 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
         <h2>Tags</h2>
         <TagPicker tags={tags} onAdd={addTag} onRemove={removeTag} />
         {tagProblem && <p className="sm custom-note custom-warn" role="alert">Your last change here was not saved. {tagProblem}</p>}
-        <CustomUsed tags={tags} custom={custom} values={fieldValues} onChoose={(customId) => changeTags(tags, customId)} />
+        <CustomUsed tags={tags} custom={custom} values={fieldValues} onChange={() => setAsking('change')} />
         {saveProblem && (
           <p className="sm custom-note custom-warn" role="alert">
             Your last changes are only in this browser. {saveProblem} <button type="button" onClick={() => sendFieldValues(t.id)}>Try again</button>
@@ -503,6 +520,17 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
         )
       })}
         </div>
+      )}
+      {choosing && (
+        <ChooseCustom
+          customs={fitting}
+          current={custom.id}
+          name={t.name}
+          content={t.content}
+          values={fieldValues}
+          onChoose={choose}
+          onCancel={choosing === 'change' ? () => setAsking('') : undefined}
+        />
       )}
       {copyOpen && (
         <CreateTempoDialog

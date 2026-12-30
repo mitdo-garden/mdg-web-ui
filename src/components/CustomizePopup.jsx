@@ -1,26 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Eye, EyeOff, GripVertical, Paperclip, PenLine, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Eye, EyeOff, GripVertical, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useStore } from '../store.jsx'
 import { useDarkMode } from '../theme.js'
 import {
   BUILT_IN, FIELD_TYPES, TAB_LABEL, customFor, customName, deleteCustom, fieldName, newCustom, newField,
-  saveCustom, shownTabs,
+  saveCustom,
 } from '../customs.js'
 import { ATTACHMENTS, CONTENT, fieldProblem } from '../fields.js'
 import PartSlot, { PARTS } from '../parts.jsx'
 import { useConfirm } from './ConfirmDialog.jsx'
-import MarkdownPreview from './MarkdownPreview.jsx'
+import CustomPreview, { EXAMPLE, FilesBox, PadBox, TabNote, isRich } from './CustomPreview.jsx'
 import NameInput from './NameInput.jsx'
 import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import SortableList from './SortableList.jsx'
 import TagPicker from './TagPicker.jsx'
 
-const EXAMPLE = 'An example in your own words.'
 const INPUT = { number: 'number', date: 'date', link: 'url' }
 // The built-in ones keep their type: every tempo already has them.
 const BUILT_IN_KIND = { [CONTENT]: 'Rich text, always shown', [ATTACHMENTS]: 'Files' }
-const isRich = (field) => field.type === 'markdown' || field.type === CONTENT
 
 // Only for this popup, where names change while you type: which row is which. Not saved.
 let rows = 0
@@ -30,70 +28,6 @@ const withRows = (custom) => ({ ...custom, fields: custom.fields.map(withRow) })
 // Changes not saved yet, by id. They wait here when you look at another page, until a reload.
 const drafts = new Map()
 export const hasDraft = (id) => drafts.has(id)
-
-const FilesBox = () => <div className="custom-box muted"><Paperclip size={15} aria-hidden /> Images, video, sound and files</div>
-
-const PadBox = () => <div className="custom-box is-tall muted"><PenLine size={15} aria-hidden /> Write or draw with a finger, pen or mouse</div>
-
-function TabNote({ tab }) {
-  return <p className="muted">{tab === 'review' ? 'How confident are you, from 1 to 5.' : 'Channels, frequency and time.'}</p>
-}
-
-/** The popup as a tempo will show it, without the editing tools. */
-function Preview({ custom, actions }) {
-  const { state } = useStore()
-  const tabs = shownTabs(custom)
-  const [chosen, setTab] = useState(null)
-  const tab = tabs.some(([id]) => id === chosen) ? chosen : tabs[0][0]
-  const name = state.tempos.find((t) => customFor([custom], t).id === custom.id)?.name || 'Tempo name'
-
-  return (
-    <>
-      <SeasonBand>
-        <div className="tempo-peek-head">
-          <div className="tempo-peek-titles">
-            <div className="speak-line">
-              <h2>{name}</h2>
-              <PartSlot slot="name" custom={custom} text={name} />
-            </div>
-          </div>
-          {actions}
-        </div>
-        <div className="tabs" role="tablist" aria-label="Preview tabs">
-          {tabs.map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
-          ))}
-        </div>
-      </SeasonBand>
-      <div className="tempo-peek-body">
-        {tab === 'content' ? (
-          <div className="stack">
-            <section>
-              <h2>Tags</h2>
-              <div className="tag-row">{custom.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-            </section>
-            {custom.fields.map((field) => (
-              <section key={field.id}>
-                <h2>{fieldName(field)}</h2>
-                {field.type === 'attachments' ? <FilesBox /> : field.type === 'drawing' ? <PadBox /> : (
-                  <div className={`custom-box ${isRich(field) ? 'is-tall' : ''}`}>
-                    {isRich(field) ? <MarkdownPreview source={field.value} /> : field.value}
-                  </div>
-                )}
-              </section>
-            ))}
-          </div>
-        ) : tab === 'examples' ? (
-          <div className="ex">
-            <span className="ex-n" aria-hidden>1</span>
-            <p className="ex-text is-static">{EXAMPLE}</p>
-            <PartSlot slot="example" custom={custom} text={EXAMPLE} index={0} />
-          </div>
-        ) : <TabNote tab={tab} />}
-      </div>
-    </>
-  )
-}
 
 /** The extra components of one place, each switched on or off where it will appear. */
 function PartSwitches({ slot, custom, text, onChange }) {
@@ -166,6 +100,8 @@ export default function CustomizePopup({ id, saved, onClose }) {
   const nameRef = useRef(null)
   const closeRef = useRef(null)
   const dirty = drafts.has(id)
+  const { state } = useStore()
+  const exampleName = state.tempos.find((t) => customFor([custom], t).id === custom.id)?.name || 'Tempo name'
   const wrongField = fieldProblem(custom.fields)
   const wrong = custom.tags.length ? wrongField : 'Add a tag first.'
   const missing = BUILT_IN.filter((f) => !custom.fields.some((x) => x.type === f.type))
@@ -257,7 +193,7 @@ export default function CustomizePopup({ id, saved, onClose }) {
       <div className="tempo-peek season-popup customize-popup" role="dialog" aria-modal="true" aria-label={saved ? `Update ${customName(saved)}` : 'New customization'}>
         <Garland />
         <div className="tempo-peek-main" data-color-mode={dark ? 'dark' : 'light'}>
-          {preview ? <Preview custom={custom} actions={actions} /> : (
+          {preview ? <CustomPreview custom={custom} name={exampleName} actions={actions} /> : (
             <>
               <SeasonBand>
                 <div className="tempo-peek-head">

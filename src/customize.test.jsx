@@ -45,7 +45,7 @@ async function show(children, { tempo, customs = [Words, Verbs], fail } = {}) {
   return service
 }
 const popup = (props) => <TempoPage id="t" onTab={() => {}} onBack={() => {}} {...props} />
-const headings = () => [...document.querySelectorAll('.tempo-peek-body .stack h2')].map((e) => e.textContent)
+const headings = () => [...document.querySelectorAll('.tempo-peek-body .stack h2')].filter((e) => !e.closest('.choose-custom')).map((e) => e.textContent)
 const choices = () => screen.queryAllByRole('radio').map((e) => `${e.getAttribute('aria-label')}${e.getAttribute('aria-checked') === 'true' ? '*' : ''}`)
 const click = (name, role = 'button') => act(async () => { fireEvent.click(screen.getByRole(role, { name })) })
 const write = async (name, value) => {
@@ -57,15 +57,37 @@ const addTag = async (tag) => {
   await act(async () => { fireEvent.change(input, { target: { value: tag } }) })
   await act(async () => { fireEvent.submit(input.closest('form')) })
 }
-const noChoice = () => expect(screen.queryByRole('radiogroup')).toBeNull()
+const asked = () => screen.queryByRole('dialog', { name: 'How should this tempo look?' })
+const noChoice = () => { expect(asked()).toBeNull(); expect(screen.queryByRole('button', { name: 'Change the customization' })).toBeNull() }
+const previewed = () => [...asked().querySelectorAll('.choose-preview .stack h2')].map((e) => e.textContent)
+/** Answer the popup, which is there or is opened with "Change". */
+const choose = async (name) => {
+  if (!asked()) await click('Change the customization')
+  await click(name, 'radio')
+  await click('OK')
+  expect(asked()).toBeNull()
+}
+const uses = (name) => expect(screen.getByText(`Customized by “${name}”`)).toBeTruthy()
 
 describe('the popup of a tempo', () => {
-  it('offers the customizations that fit, shows the chosen one at once and saves it', async () => {
-    const service = await show(popup(), { tempo: { fieldValues: { meaning: 'to move fast', ipa: '/rʌn/' } } })
+  it('asks once which one to use, with a preview, and saves it with OK', async () => {
+    const service = await show(popup(), { tempo: { content: 'to run', fieldValues: { meaning: 'to move fast', ipa: '/rʌn/' } } })
     expect(choices()).toEqual(['Words*', 'Verbs'])
-    expect(headings()).toEqual(['Tags', 'Content', 'Meaning', 'IPA'])
+    expect(previewed()).toEqual(['Content', 'Meaning', 'IPA'])
+    const preview = within(screen.getByRole('group', { name: 'Preview' }))
+    expect(preview.getByText('to move fast')).toBeTruthy()
+    // It has to be answered.
+    expect(within(asked()).queryByText('Cancel')).toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.pointerDown(asked().parentElement)
+    expect(asked()).toBeTruthy()
+    // Picking shows it, only OK saves it.
     await click('Verbs', 'radio')
-    expect(choices()).toEqual(['Words', 'Verbs*'])
+    expect(previewed()).toEqual(['Content', 'meaning', 'Forms'])
+    expect(service.sent(/PUT/)).toEqual([])
+    await click('OK')
+    expect(asked()).toBeNull()
+    uses('Verbs')
     expect(headings()).toEqual(['Tags', 'Content', 'meaning', 'Forms'])
     // case 9 and 12
     expect(screen.getByLabelText('meaning').value).toBe('to move fast')
@@ -75,41 +97,52 @@ describe('the popup of a tempo', () => {
     expect(screen.queryByRole('tab', { name: 'Examples' })).toBeNull()
     // The text is the same one from both sides.
     await write('meaning', 'to go fast')
-    await click('Words', 'radio')
+    await choose('Words')
     expect(screen.getByLabelText('Meaning').value).toBe('to go fast')
     expect(screen.getByLabelText('IPA').value).toBe('/rʌn/')
     await waitFor(() => expect(service.tempos.get('t').fieldValues).toEqual({ meaning: 'to go fast', ipa: '/rʌn/' }))
   })
-  it('opens with the saved choice', async () => {
-    await show(popup(), { tempo: { customId: 'Verbs' } })
+  it('does not ask when the choice is saved, and "Change" can be cancelled', async () => {
+    const service = await show(popup(), { tempo: { customId: 'Verbs' } })
+    await screen.findByLabelText('Forms')
+    expect(asked()).toBeNull()
+    uses('Verbs')
+    await click('Change the customization')
     expect(choices()).toEqual(['Words', 'Verbs*'])
+    await click('Words', 'radio')
+    await click('Cancel')
+    uses('Verbs')
+    await click('Change the customization')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(asked()).toBeNull())
+    await choose('Verbs')
+    expect(service.sent(/PUT/)).toEqual([])
   })
-  it('saves the customization it matches as soon as it is opened, once', async () => {
-    const service = await show(popup(), { tempo: { fieldValues: { meaning: 'x' } } })
+  it('saves the only one that fits when it is opened, without asking', async () => {
+    const service = await show(popup(), { tempo: { customId: 'gone', fieldValues: { meaning: 'x' } }, customs: [Words] })
     await waitFor(() => expect(service.tempos.get('t')).toMatchObject({ customId: 'Words', tags: both, fieldValues: { meaning: 'x' } }))
-    expect(store.state.tempos[0].customId).toBe('Words')
-    await click('Verbs', 'radio')
-    await waitFor(() => expect(service.tempos.get('t').customId).toBe('Verbs'))
-    expect(service.sent(/PUT/)).toHaveLength(2)
+    noChoice()
+    expect(service.sent(/PUT/)).toHaveLength(1)
   })
-  it('saves the one that fits when the saved one is gone or does not fit', async () => {
-    const service = await show(popup(), { tempo: { customId: 'gone' } })
-    await waitFor(() => expect(service.tempos.get('t').customId).toBe('Words'))
+  it('asks when the saved one is gone and several fit', async () => {
+    await show(popup(), { tempo: { customId: 'gone' } })
+    expect(asked()).toBeTruthy()
   })
   it('sends nothing when it is saved already, nothing fits, or the customizations did not load', async () => {
     for (const options of [{ tempo: { customId: 'Verbs' } }, { tempo: {}, customs: [] }, { tempo: {}, fail: /customs/ }]) {
       const service = await show(popup(), options)
       await screen.findByLabelText('Content')
       expect(service.sent(/PUT/)).toEqual([])
+      expect(asked()).toBeNull()
       cleanup()
     }
   })
-  it('tries only once when that fails, and says nothing', async () => {
-    const service = await show(popup(), { tempo: {}, fail: /PUT/ })
+  it('tries only once to save the only one when that fails, and says nothing', async () => {
+    const service = await show(popup(), { tempo: {}, customs: [Words], fail: /PUT/ })
     await waitFor(() => expect(service.sent(/PUT/)).toHaveLength(1))
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50) }) })
     expect(service.sent(/PUT/)).toHaveLength(1)
-    expect(choices()).toEqual(['Words*', 'Verbs'])
+    uses('Words')
     expect(screen.queryByText(/was not saved/)).toBeNull()
   })
   it('case 1 to 5: tags change what fits, and the tempo keeps what it has', async () => {
@@ -117,8 +150,9 @@ describe('the popup of a tempo', () => {
     await click('Remove vocabulary')
     noChoice()
     expect(screen.getByText('Customized by “Verbs”')).toBeTruthy()
-    await addTag('vocabulary')
+    await addTag('vocabulary') // now there is a choice again
     expect(choices()).toEqual(['Words', 'Verbs*'])
+    await click('OK')
     await click('Remove verbs')
     expect(screen.getByText('Customized by “Words”')).toBeTruthy()
     await click('Remove english')
@@ -130,18 +164,19 @@ describe('the popup of a tempo', () => {
     await waitFor(() => expect(service.tempos.get('t').customId).toBe('Words'))
   })
   it('case 6: text being written is saved when the choice changes', async () => {
-    const service = await show(popup(), { tempo: {} })
+    const service = await show(popup(), { tempo: { customId: 'Words' } })
     fireEvent.change(await screen.findByLabelText('Meaning'), { target: { value: 'half a' } })
     fireEvent.blur(screen.getByLabelText('Meaning')) // as a click elsewhere does
-    await click('Verbs', 'radio')
+    await choose('Verbs')
     expect(screen.getByLabelText('meaning').value).toBe('half a')
     await waitFor(() => expect(Object.values(service.tempos.get('t').fieldValues)).toEqual(['half a']))
   })
-  it('case 8: says that a change was not saved and goes back', async () => {
+  it('case 8: says that a change was not saved and goes back, without asking again', async () => {
     await show(popup(), { tempo: {}, fail: /tags/ })
-    await click('Verbs', 'radio')
+    await choose('Verbs')
     expect(await screen.findByText(/last change here was not saved. No connection/)).toBeTruthy()
-    expect(choices()).toEqual(['Words*', 'Verbs'])
+    uses('Words')
+    expect(asked()).toBeNull()
   })
   it('case 32: says that the customizations did not load', async () => {
     const service = await show(popup(), { tempo: { customId: 'Verbs' }, fail: /customs/ })
@@ -157,7 +192,8 @@ describe('the popup of a tempo', () => {
     await screen.findByLabelText('meaning')
     await click('Copy as new tempo')
     const copy = within(screen.getByRole('dialog', { name: 'Plant a tempo' }))
-    expect(copy.getAllByRole('radio').map((e) => e.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(asked()).toBeNull()
+    expect(copy.getByText('Customized by “Verbs”')).toBeTruthy()
     while (copy.queryByText('Next')) await act(async () => { fireEvent.click(copy.getByText('Next')) })
     await act(async () => { fireEvent.click(copy.getByText('Plant tempo')) })
     await waitFor(() => expect(service.tempos.get('new')).toMatchObject({ customId: 'Verbs', tags: both }))
@@ -173,7 +209,7 @@ describe('planting a tempo', () => {
     await click('Plant tempo')
     return steps
   }
-  it('offers the choice as soon as two fit, and plants with it (case 18, 20, 21)', async () => {
+  it('asks as soon as two fit, and plants with the choice (case 18, 20, 21)', async () => {
     const onClose = vi.fn()
     const service = await show(<CreateTempoDialog onClose={onClose} />)
     await addTag('english')
@@ -184,7 +220,8 @@ describe('planting a tempo', () => {
     await write('IPA', '/rʌn/')
     await addTag('verbs')
     expect(choices()).toEqual(['Words*', 'Verbs'])
-    await click('Verbs', 'radio')
+    await choose('Verbs')
+    uses('Verbs')
     expect(headings()).toEqual(['Tags', 'Content', 'meaning', 'Forms'])
     expect(screen.getByLabelText('meaning').value).toBe('to move fast')
     expect(screen.getByText(/Not shown here, but kept: “IPA”/)).toBeTruthy()
@@ -197,14 +234,15 @@ describe('planting a tempo', () => {
   it('case 19: a field nobody touched has the starting text of the chosen one, an emptied one stays empty', async () => {
     await show(<CreateTempoDialog onClose={() => {}} />)
     for (const tag of both) await addTag(tag)
+    await click('OK')
     expect(screen.getByLabelText('meaning').value).toBe('to …') // verbs fit first, and it is kept
-    await click('Words', 'radio')
+    await choose('Words')
     expect(screen.getByLabelText('Meaning').value).toBe('')
-    await click('Verbs', 'radio')
+    await choose('Verbs')
     expect(screen.getByLabelText('meaning').value).toBe('to …')
     await write('meaning', '')
-    await click('Words', 'radio')
-    await click('Verbs', 'radio')
+    await choose('Words')
+    await choose('Verbs')
     expect(screen.getByLabelText('meaning').value).toBe('')
   })
   it('without a customization it is the standard popup', async () => {

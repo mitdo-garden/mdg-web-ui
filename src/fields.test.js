@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choiceFor, fieldKey, fieldProblem, fittingCustoms, hiddenTexts, textOf, usedCustom } from './fields.js'
+import { bringsChoice, choiceFor, fieldKey, fieldProblem, fittingCustoms, hiddenTexts, textOf, usedCustom } from './fields.js'
 
 const field = (name, type = 'text') => ({ name, type, value: '' })
 const custom = (id, tags, ...fields) => ({ id, name: id, tags: tags.split(' ').filter(Boolean), fields })
@@ -38,6 +38,14 @@ describe('the customization of a tempo', () => {
   })
   it('case 1: a tempo without one gets one', () => expect(choice('go', '', 'go english')).toBe('en'))
   it('case 3: without a tag it needs, another one that fits is used', () => expect(choice('english verbs vocabulary', 'verb', 'english vocabulary')).toBe('voc'))
+  it('new tags bring a choice when several fit and there was none to make, or the used one is out', () => {
+    const brings = (tags, customId, next) => bringsChoice(all, { tags: tags.split(' '), customId }, next.split(' '))
+    expect(brings('english', 'en', 'english verbs')).toBe(true)
+    expect(brings('go', '', 'english verbs')).toBe(true)
+    expect(brings('english verbs', 'verb', 'english verbs vocabulary')).toBe(false) // chosen already
+    expect(brings('english verbs vocabulary', 'verb', 'english vocabulary')).toBe(true)
+    expect(brings('english verbs', 'verb', 'english')).toBe(false)
+  })
   it('case 4 and 5: none fits, and with the tag back it is there again', () => {
     expect(choice('verbs english', 'verb', 'verbs')).toBe('')
     expect(choice('verbs', '', 'verbs english')).toBe('verb')

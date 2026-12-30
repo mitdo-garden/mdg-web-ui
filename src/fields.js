@@ -36,6 +36,13 @@ export function choiceFor(customs, tempo, nextTags) {
   return usedCustom(customs, { tags: nextTags, customId: before?.id })?.id || ''
 }
 
+/** Do new tags bring a choice to make: do several fit now, where before there was none to choose or the used one is out? */
+export function bringsChoice(customs, tempo, nextTags) {
+  const next = fittingCustoms(customs, nextTags)
+  const used = usedCustom(customs, tempo)
+  return next.length > 1 && (fittingCustoms(customs, tempo.tags).length < 2 || !next.includes(used))
+}
+
 // ---- the texts of a tempo's fields ----
 
 /**

@@ -21,7 +21,8 @@ import TagPicker from './TagPicker.jsx'
 import { FieldInput } from './TempoFields.jsx'
 import PartSlot, { hasParts } from '../parts.jsx'
 import { fieldName, setFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed } from '../customs.js'
-import { ATTACHMENTS, CONTENT, choiceFor, fieldKey, isBuiltIn, textOf } from '../fields.js'
+import { ATTACHMENTS, CONTENT, bringsChoice, choiceFor, fieldKey, fittingCustoms, isBuiltIn, textOf } from '../fields.js'
+import ChooseCustom from './ChooseCustom.jsx'
 import CustomUsed from './CustomUsed.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery from './MediaGallery.jsx'
@@ -85,7 +86,9 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   const custom = useCustomFor(tags, customId)
   const valueOf = (field) => (texts[fieldKey(field)] === '' ? '' : textOf(field, texts) || field.value)
   const write = (field, text) => setTexts((all) => ({ ...all, [fieldKey(field)]: text }))
+  const [asking, setAsking] = useState('') // '', 'first' or 'change'
   const changeTags = (next) => {
+    if (bringsChoice(customs, { tags, customId }, next)) setAsking('first')
     setCustomId(choiceFor(customs, { tags, customId }, next))
     setTags(next)
   }
@@ -414,7 +417,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                     onAdd={(tag) => changeTags([...tags, tag])}
                     onRemove={(tag) => changeTags(tags.filter((item) => item !== tag))}
                   />
-                  <CustomUsed tags={tags} custom={custom} values={texts} onChoose={setCustomId} />
+                  <CustomUsed tags={tags} custom={custom} values={texts} onChange={() => setAsking('change')} />
                 </section>
 
                 {fields.map((field) => (field.type === ATTACHMENTS ? (
@@ -464,6 +467,17 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
         </div>
         </div>
       </div>
+      {asking && (
+        <ChooseCustom
+          customs={fittingCustoms(customs, tags)}
+          current={custom.id}
+          name={name}
+          content={texts[CONTENT_KEY]}
+          values={texts}
+          onChoose={(next) => { setCustomId(next); setAsking('') }}
+          onCancel={asking === 'change' ? () => setAsking('') : undefined}
+        />
+      )}
     </div>,
     document.body,
   )
