@@ -1,6 +1,5 @@
 /** A small mdg-tempo-svc in memory, behind `fetch`. `fail` and `hold` match "METHOD /path". */
 import { vi } from 'vitest'
-import { usedCustom } from '../fields.js'
 
 export const TABS = ['content', 'examples', 'review', 'reminder'].map((id) => ({ id, on: true }))
 export const CONTENT = { id: 'content', name: 'Content', type: 'markdown', value: '' }
@@ -27,7 +26,7 @@ export function startService({ customs = [], pastFields = [], tempos = [] } = {}
       if (method === 'POST') { service.customs = [...service.customs, body]; return [201, body] }
       if (at < 0) return [404, { error: { message: 'Customization was not found.' } }]
       if (method === 'PUT') { service.customs = service.customs.with(at, body); return [200, body] }
-      const uses = [...service.tempos.values()].some((t) => usedCustom(service.customs, t)?.id === part)
+      const uses = [...service.tempos.values()].some((t) => t.customId === part)
       if (uses) return [409, { error: { code: 'in_use', message: '1 tempo uses it: “run”.' } }]
       service.customs = service.customs.filter((c) => c.id !== part)
       return [204]

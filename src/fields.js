@@ -10,7 +10,7 @@ const isBuiltIn = (id) => id === CONTENT_ID || id === ATTACHMENTS_ID
 
 // ---- the customization of a tempo ----
 
-// Tags are typed by hand, and this spelling is in use. mdg-tempo-svc has the same list.
+// Tags are typed by hand, and this spelling is in use.
 const SAME_TAG = { vocabolary: 'vocabulary' }
 const tagKey = (tag) => { const name = normalizeTag(tag); return SAME_TAG[name] || name }
 
@@ -22,7 +22,6 @@ export function fittingCustoms(customs, tags) {
 
 /**
  * The chosen one while it fits, or else the one with the most tags, then the oldest. Null is the standard popup.
- * mdg-tempo-svc has the same rule, to know what cannot be deleted.
  */
 export function usedCustom(customs, { tags, customId } = {}) {
   const fitting = fittingCustoms(customs, tags)

@@ -43,8 +43,8 @@ describe('customizations', () => {
     await expect(saveCustom({ ...A, name: 'New' })).rejects.toThrow()
     expect(read(useCustoms)[0].name).toBe('A')
   })
-  it('one that a tempo uses cannot be deleted, another can, and its fields stay known', async () => {
-    await open({ tempos: [{ id: 't', name: 'run', tags: ['a'] }] })
+  it('one that is saved on a tempo cannot be deleted, another can, and its fields stay known', async () => {
+    await open({ tempos: [{ id: 't', name: 'run', tags: ['a'], customId: 'A' }, { id: 'u', name: 'walk', tags: ['b'] }] })
     await expect(deleteCustom('A')).rejects.toMatchObject({ code: 'in_use', message: '1 tempo uses it: “run”.' })
     expect(read(useCustoms)).toHaveLength(2)
     await deleteCustom('B')

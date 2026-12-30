@@ -224,7 +224,7 @@ export default function CustomizePopup({ id, saved, onClose }) {
   const remove = async () => {
     const ok = await confirm({
       title: `Delete “${customName(saved)}”?`,
-      message: 'This works only while no tempo uses it.',
+      message: 'This works only while it is not saved on a tempo. Others with its tags go back to the standard popup, or to another customization that fits.',
     })
     if (!ok) return
     store(() => deleteCustom(id))

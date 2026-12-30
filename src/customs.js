@@ -176,7 +176,7 @@ export async function saveCustom(draft) {
   })
 }
 
-/** Throws if a tempo still uses it. Texts of its fields that tempos are not showing now stay on them. */
+/** Throws if it is still saved on a tempo. Texts of its fields that tempos are not showing now stay on them. */
 export async function deleteCustom(id) {
   if (tempoApiEnabled()) await removeCustom(id).catch((err) => { if (err.status !== 404) throw err })
   const old = data.customs.find((c) => c.id === id)
