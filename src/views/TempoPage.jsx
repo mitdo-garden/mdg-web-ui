@@ -151,6 +151,17 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, t?.detailLoaded, attempt])
 
+  // A tempo that shows with a customization has it saved, also if nobody chose it: then it counts as using it.
+  // Tried once each time it opens. If that fails, the popup looks the same, and the next visit tries again.
+  const associated = useRef('')
+  const unsavedChoice = t?.detailLoaded && !loading && !customsFailed && custom.id && custom.id !== t.customId ? `${t.id} ${custom.id}` : ''
+  useEffect(() => {
+    if (!unsavedChoice || associated.current === unsavedChoice) return
+    associated.current = unsavedChoice
+    saveTags(dispatch, t, { tags: t.tags || [], customId: custom.id })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unsavedChoice])
+
   const bed = t && groupBeds(state.tempos).find((b) => b.tempos.some((x) => x.id === t.id))
   const shell = (title, body, actions = null, nav = null) => createPortal(
     <div

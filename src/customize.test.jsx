@@ -1,5 +1,5 @@
 /** Tempo customize on the screens: planting, the tempo popup, review, and the popup that changes a customization. */
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -83,6 +83,34 @@ describe('the popup of a tempo', () => {
   it('opens with the saved choice', async () => {
     await show(popup(), { tempo: { customId: 'Verbs' } })
     expect(choices()).toEqual(['Words', 'Verbs*'])
+  })
+  it('saves the customization it matches as soon as it is opened, once', async () => {
+    const service = await show(popup(), { tempo: { fieldValues: { meaning: 'x' } } })
+    await waitFor(() => expect(service.tempos.get('t')).toMatchObject({ customId: 'Words', tags: both, fieldValues: { meaning: 'x' } }))
+    expect(store.state.tempos[0].customId).toBe('Words')
+    await click('Verbs', 'radio')
+    await waitFor(() => expect(service.tempos.get('t').customId).toBe('Verbs'))
+    expect(service.sent(/PUT/)).toHaveLength(2)
+  })
+  it('saves the one that fits when the saved one is gone or does not fit', async () => {
+    const service = await show(popup(), { tempo: { customId: 'gone' } })
+    await waitFor(() => expect(service.tempos.get('t').customId).toBe('Words'))
+  })
+  it('sends nothing when it is saved already, nothing fits, or the customizations did not load', async () => {
+    for (const options of [{ tempo: { customId: 'Verbs' } }, { tempo: {}, customs: [] }, { tempo: {}, fail: /customs/ }]) {
+      const service = await show(popup(), options)
+      await screen.findByLabelText('Content')
+      expect(service.sent(/PUT/)).toEqual([])
+      cleanup()
+    }
+  })
+  it('tries only once when that fails, and says nothing', async () => {
+    const service = await show(popup(), { tempo: {}, fail: /PUT/ })
+    await waitFor(() => expect(service.sent(/PUT/)).toHaveLength(1))
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50) }) })
+    expect(service.sent(/PUT/)).toHaveLength(1)
+    expect(choices()).toEqual(['Words*', 'Verbs'])
+    expect(screen.queryByText(/was not saved/)).toBeNull()
   })
   it('case 1 to 5: tags change what fits, and the tempo keeps what it has', async () => {
     const service = await show(popup(), { tempo: { customId: 'Verbs', fieldValues: { forms: 'ran, run' } } })
