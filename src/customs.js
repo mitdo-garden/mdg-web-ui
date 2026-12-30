@@ -117,6 +117,14 @@ async function moveOldStorage(owner, stored) {
   const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b))
   const customs = list(old.customs).filter((c) => c?.id).map(clean)
   let changed = false
+  // First, so that its tags are free again.
+  for (const preset of PRESETS) {
+    const there = stored.find((c) => c.id === preset.id)
+    if (there && same(there, preset) && !customs.some((c) => c.id === preset.id)) {
+      await removeCustom(preset.id)
+      changed = true
+    }
+  }
   for (const custom of customs) {
     const there = stored.find((c) => c.id === custom.id)
     const preset = PRESETS.find((c) => c.id === custom.id)
@@ -126,15 +134,8 @@ async function moveOldStorage(owner, stored) {
       await (there ? putCustom(custom) : createCustom(custom))
       changed = true
     } catch (err) {
-      if (err.status !== 400) throw err
+      if (err.status !== 400 && err.code !== 'tags_clash') throw err
       console.error('customization not moved', custom, err)
-    }
-  }
-  for (const preset of PRESETS) {
-    const there = stored.find((c) => c.id === preset.id)
-    if (there && same(there, preset) && !customs.some((c) => c.id === preset.id)) {
-      await removeCustom(preset.id)
-      changed = true
     }
   }
   if (owner !== user) return false
@@ -297,9 +298,24 @@ export function useCustomFor(tags) {
   return useMemo(() => customFor(customs, tags), [customs, tags])
 }
 
-export const sameTags = (a, b) => (
-  a.length > 0 && a.length === b.length && a.every((tag) => b.some((other) => tagKey(other) === tagKey(tag)))
-)
+/**
+ * One customization cannot have all tags of another, whichever was there first. The service refuses it too.
+ * Returns what to change, or '' if the tags are fine.
+ */
+export function tagsProblem(customs, { id, tags }) {
+  if (!tags.length) return ''
+  const hasAll = (many, few) => few.every((tag) => many.some((other) => tagKey(other) === tagKey(tag)))
+  for (const other of customs) {
+    if (other.id === id || !other.tags.length) continue
+    const name = `“${customName(other)}” (${other.tags.join(' + ')})`
+    const inOther = hasAll(other.tags, tags)
+    const inThis = hasAll(tags, other.tags)
+    if (inOther && inThis) return `${name} already has these tags. Use at least one other tag here.`
+    if (inThis) return `These are all the tags of ${name} and more. Remove one that it has.`
+    if (inOther) return `${name} already has all of these tags. Add one that it does not have.`
+  }
+  return ''
+}
 
 export const shownTabs = (custom) => custom.tabs.filter((t) => t.on).map((t) => [t.id, TAB_LABEL[t.id]])
 export const tabShown = (custom, id) => custom.tabs.some((t) => t.id === id && t.on)

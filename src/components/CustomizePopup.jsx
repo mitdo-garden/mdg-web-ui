@@ -5,7 +5,7 @@ import { useStore } from '../store.jsx'
 import { useDarkMode } from '../theme.js'
 import {
   ATTACHMENTS_ID, BUILT_IN, CONTENT_ID, FIELD_TYPES, TAB_LABEL, customFor, customName, deleteCustom, fieldName, newCustom, newField,
-  sameTags, saveCustom, shownTabs, useCustoms,
+  saveCustom, shownTabs, tagsProblem, useCustoms,
 } from '../customs.js'
 import PartSlot, { PARTS } from '../parts.jsx'
 import { useConfirm } from './ConfirmDialog.jsx'
@@ -158,7 +158,7 @@ export default function CustomizePopup({ id, saved, onClose }) {
   const nameRef = useRef(null)
   const closeRef = useRef(null)
   const dirty = drafts.has(id)
-  const twin = customs.find((c) => c.id !== custom.id && sameTags(c.tags, custom.tags))
+  const clash = tagsProblem(customs, custom)
   const missing = BUILT_IN.filter((f) => !custom.fields.some((x) => x.id === f.id))
   const shown = custom.tabs.find((t) => t.id === tab)
 
@@ -287,7 +287,7 @@ export default function CustomizePopup({ id, saved, onClose }) {
                         onRemove={(tag) => set({ tags: custom.tags.filter((x) => x !== tag) })}
                       />
                       <p className="sm muted custom-note">Used by tempos that have all of these tags; other tags do not matter. If several fit, the one with more tags wins.</p>
-                      {twin && <p className="sm custom-note custom-warn" role="status">“{customName(twin)}” has the same tags. Only the older of the two is used.</p>}
+                      {clash && <p className="sm custom-note custom-warn" role="status">{clash}</p>}
                     </section>
                     <SortableList className="field-list" items={custom.fields} onSort={(fields) => set({ fields })}>
                       {(field, grip, i) => (
@@ -336,9 +336,9 @@ export default function CustomizePopup({ id, saved, onClose }) {
           )}
           <div className="create-tempo-foot">
             {saved && <button type="button" className="ghost custom-delete" disabled={busy} onClick={remove}><Trash2 size={15} aria-hidden /> Delete</button>}
-            <span className={`sm custom-status ${problem ? 'custom-warn' : 'muted'}`} role="status">{problem || (!custom.tags.length ? 'Add a tag first.' : dirty && saved ? 'Changes not saved yet.' : '')}</span>
+            <span className={`sm custom-status ${problem || clash ? 'custom-warn' : 'muted'}`} role="status">{problem || (!custom.tags.length ? 'Add a tag first.' : clash ? 'Change the tags first.' : dirty && saved ? 'Changes not saved yet.' : '')}</span>
             <button type="button" className="ghost" disabled={busy} onClick={cancel}>Cancel</button>
-            <button type="button" className="primary" disabled={busy || !custom.tags.length || (saved && !dirty)} onClick={() => store(() => saveCustom(custom))}>{busy ? 'Saving…' : saved ? 'Update' : 'Create'}</button>
+            <button type="button" className="primary" disabled={busy || !custom.tags.length || Boolean(clash) || (saved && !dirty)} onClick={() => store(() => saveCustom(custom))}>{busy ? 'Saving…' : saved ? 'Update' : 'Create'}</button>
           </div>
         </div>
       </div>
