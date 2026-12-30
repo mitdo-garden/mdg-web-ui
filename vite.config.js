@@ -20,6 +20,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    test: {
+      environment: 'jsdom',
+      setupFiles: './src/test/setup.js',
+      include: ['src/**/*.test.{js,jsx}'],
+      restoreMocks: true,
+    },
     server: {
       host: true,
       allowedHosts: ["mitdo.tech", ".mitdo.tech", "mitdo.cloud", ".mitdo.cloud"],

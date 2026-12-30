@@ -52,6 +52,7 @@ export function apiTempoToStore(api, local = {}) {
     content: api.content ?? '',
     examples: Array.isArray(api.examples) ? api.examples.map((e) => ({ id: e.id, text: e.text })) : (local.examples || []),
     tags: Array.isArray(api.tags) ? api.tags : (local.tags || []),
+    customId: api.customId ?? local.customId ?? '',
     media: Array.isArray(api.media) ? api.media : (local.media || []),
     confidence: api.confidence ?? local.confidence ?? 3,
     due: Number.isFinite(dueMs) ? dueMs : (local.due ?? Date.now()),
@@ -73,6 +74,7 @@ export function reviewTempoToStore(tempo, local = {}) {
       ? tempo.examples.map((e) => ({ id: e.id, text: e.text }))
       : (local.examples || []),
     tags: Array.isArray(tempo.tags) ? tempo.tags : (local.tags || []),
+    customId: tempo.customId ?? local.customId ?? '',
     media: Array.isArray(tempo.media) ? tempo.media : (local.media || []),
     detailLoaded: true,
   }
@@ -85,6 +87,7 @@ export function reviewQueueItemToStore(item, local = {}) {
     id: item.id,
     name: item.name,
     tags: Array.isArray(item.tags) ? item.tags : (local.tags || []),
+    customId: item.customId ?? local.customId ?? '',
     confidence: item.confidence ?? local.confidence,
     due: item.due ? (Date.parse(item.due) || local.due) : local.due,
   }
@@ -171,10 +174,11 @@ export function deleteTempo(id) {
   return tempoJson(`/tempos/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
-export function putTags(id, tags) {
+/** customId: the customization chosen with these tags. Without it the tempo keeps its choice. */
+export function putTags(id, tags, customId) {
   return tempoJson(`/tempos/${encodeURIComponent(id)}/tags`, {
     method: 'PUT',
-    body: JSON.stringify({ tags }),
+    body: JSON.stringify({ tags, customId }),
   })
 }
 
@@ -282,6 +286,7 @@ export function mapToGarden(map) {
       id: item.id,
       name: item.name,
       tags: item.tags || [],
+      customId: item.customId || '',
       confidence: item.confidence ?? 3,
       due: Number.isFinite(dueMs) ? dueMs : Date.now(),
       ease: item.ease ?? 2.3,

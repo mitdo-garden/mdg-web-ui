@@ -20,7 +20,9 @@ import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import TagPicker from './TagPicker.jsx'
 import { FieldInput } from './TempoFields.jsx'
 import PartSlot, { hasParts } from '../parts.jsx'
-import { ATTACHMENTS_ID, CONTENT_ID, customName, fieldName, setFieldValues, shownFields, shownTabs, useCustomFor, valueFor } from '../customs.js'
+import { fieldName, setFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed, useKnownFields } from '../customs.js'
+import { ATTACHMENTS_ID, CONTENT_ID, choiceFor, placeOf } from '../fields.js'
+import CustomUsed from './CustomUsed.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery from './MediaGallery.jsx'
 import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
@@ -28,6 +30,7 @@ import { createAndDispatch } from '../garden.js'
 import { exampleText, patchReminder, postExample, postMedia, putTags, tempoApiEnabled, uploadMedia } from '../tempoApi.js'
 import { normalizeTag } from '../tagSuggest.js'
 
+const written = (text) => text != null
 const DRAFT_ID = 'draft'
 const DRAFT_SEED = hash(DRAFT_ID)
 
@@ -70,18 +73,30 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   }
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState(initialName)
-  // Field id → text. A field that was not touched shows its starting value.
-  const [written, setWritten] = useState(() => ({
-    ...(initial.fields || {}),
+  // Field id → text. A field that was not touched is not in it, and shows its starting value.
+  const [texts, setTexts] = useState(() => ({
+    ...Object.fromEntries(Object.entries(initial.fields || {}).filter(([, text]) => text)),
     ...(initial.content ? { [CONTENT_ID]: String(initial.content) } : {}),
   }))
   const [tags, setTags] = useState(initialTags)
-  const custom = useCustomFor(tags)
-  const valueOf = (field) => (field.id === CONTENT_ID ? written[CONTENT_ID] : written[field.id] && valueFor(field, written[field.id])) ?? field.value
+  const [customId, setCustomId] = useState(initial.customId || '')
+  const customs = useCustoms()
+  const customsFailed = useCustomsFailed()
+  const known = useKnownFields()
+  const custom = useCustomFor(tags, customId)
+  const valueOf = (field) => texts[placeOf(field, texts, known, written)] ?? field.value
+  const write = (field, text) => setTexts((all) => {
+    const { [placeOf(field, all, known, written)]: _moved, ...rest } = all
+    return { ...rest, [field.id]: text }
+  })
+  const changeTags = (next) => {
+    setCustomId(choiceFor(customs, { tags, customId }, next))
+    setTags(next)
+  }
   const [examples, setExamples] = useState(initialExamples)
   const [exampleDraft, setExampleDraft] = useState('')
   const [media, setMedia] = useState(initialMedia)
-  const fields = shownFields(custom, { content: written[CONTENT_ID], media })
+  const fields = shownFields(custom, { content: texts[CONTENT_ID], media })
   const [confidence, setConfidence] = useState(initialConfidence)
   const [dueLocal, setDueLocal] = useState(() => localDueValue(initialDue))
   const [reminder, setReminder] = useState(initialReminder)
@@ -103,7 +118,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
   const readyToCreate = !unseen
 
   const dirty = Boolean(
-    name.trim() || Object.values(written).some((text) => text.trim()) || tags.length || examples.length || media.length || exampleDraft.trim(),
+    name.trim() || Object.values(texts).some((text) => text.trim()) || tags.length || examples.length || media.length || exampleDraft.trim(),
   )
 
   const requestClose = async () => {
@@ -163,9 +178,17 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
     const trimmed = clampEntityName(name.trim())
     const contentField = fields.find((field) => field.id === CONTENT_ID)
     const content = contentField ? valueOf(contentField) : ''
-    const fieldValues = Object.fromEntries(
-      fields.filter((field) => ![CONTENT_ID, ATTACHMENTS_ID].includes(field.id) && valueOf(field)).map((field) => [field.id, valueOf(field)]),
-    )
+    // What was written in fields that are not shown now goes along too.
+    const { [CONTENT_ID]: _content, ...fieldValues } = texts
+    for (const field of fields) {
+      if ([CONTENT_ID, ATTACHMENTS_ID].includes(field.id)) continue
+      const text = valueOf(field)
+      delete fieldValues[placeOf(field, texts, known, written)]
+      fieldValues[field.id] = text
+    }
+    for (const id of Object.keys(fieldValues)) if (!fieldValues[id]) delete fieldValues[id]
+    // Unknown while the customizations did not load.
+    const chosen = customsFailed ? undefined : custom.id || ''
     const exampleTexts = examples.map((text) => text.trim()).filter(Boolean)
     const dueIso = new Date(previewDue).toISOString()
     setBusy(true)
@@ -181,6 +204,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
           confidence,
           due: previewDue,
           tags,
+          customId: chosen,
           examples: exampleTexts,
           media,
           reminder,
@@ -201,8 +225,8 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
       if (!id) throw new Error('Could not create.')
       const jobs = []
       if (tags.length) {
-        jobs.push(putTags(id, tags).then((res) => {
-          dispatch({ type: 'updateTempo', id, patch: { tags: res?.tags || tags } })
+        jobs.push(putTags(id, tags, chosen).then((res) => {
+          dispatch({ type: 'updateTempo', id, patch: { tags: res?.tags || tags, customId: chosen || '' } })
         }))
       }
       for (const text of exampleTexts) {
@@ -393,10 +417,10 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                   <h2>Tags</h2>
                   <TagPicker
                     tags={tags}
-                    onAdd={(tag) => setTags((list) => [...list, tag])}
-                    onRemove={(tag) => setTags((list) => list.filter((item) => item !== tag))}
+                    onAdd={(tag) => changeTags([...tags, tag])}
+                    onRemove={(tag) => changeTags(tags.filter((item) => item !== tag))}
                   />
-                  {custom.id && <p className="sm muted custom-used">Customized by “{customName(custom)}”</p>}
+                  <CustomUsed tags={tags} custom={custom} values={texts} onChoose={setCustomId} />
                 </section>
 
                 {fields.map((field) => (field.id === ATTACHMENTS_ID ? (
@@ -425,7 +449,7 @@ export default function CreateTempoDialog({ onClose, initialDraft = null }) {
                       field={field}
                       value={valueOf(field)}
                       height={field.id === CONTENT_ID ? 240 : 200}
-                      onChange={(next) => setWritten((all) => ({ ...all, [field.id]: next ?? '' }))}
+                      onChange={(next) => write(field, next ?? '')}
                     />
                   </section>
                 )))}

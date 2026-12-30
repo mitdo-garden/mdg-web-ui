@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ATTACHMENTS_ID, CONTENT_ID, fieldName, shownFields, valueFor } from '../customs.js'
+import { fieldName, shownFields } from '../customs.js'
+import { ATTACHMENTS_ID, CONTENT_ID, textOf } from '../fields.js'
 import HandwritingPad, { HandwritingView } from './Handwriting.jsx'
 import MarkdownEditor from './MarkdownEditor.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
@@ -86,10 +87,10 @@ function FieldValue({ field, value, className }) {
 }
 
 /** The filled fields to show, in order: [field, value]. */
-export function filledFields(custom, content, values) {
+export function filledFields(custom, content, values, known) {
   return shownFields(custom, { content })
     .filter((field) => field.id !== ATTACHMENTS_ID)
-    .map((field) => [field, String((field.id === CONTENT_ID ? content : valueFor(field, values[field.id])) ?? '')])
+    .map((field) => [field, String((field.id === CONTENT_ID ? content : textOf(field, values, known)) ?? '')])
     .filter(([, value]) => value.trim())
 }
 

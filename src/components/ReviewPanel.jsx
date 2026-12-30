@@ -11,7 +11,8 @@ import GrowthPicker from './GrowthPicker.jsx'
 import Plant from './Plant.jsx'
 import { FieldsView, filledFields } from './TempoFields.jsx'
 import PartSlot from '../parts.jsx'
-import { attachmentsName, loadWithFields, tabShown, useFieldValues, useCustomFor } from '../customs.js'
+import { CustomsFailed } from './CustomUsed.jsx'
+import { attachmentsName, loadWithFields, tabShown, useCustomFor, useFieldValues, useKnownFields } from '../customs.js'
 import { Garland, SeasonBand } from './SeasonFrame.jsx'
 import { ExampleList } from './InlineExample.jsx'
 import MediaGallery, { MediaHints } from './MediaGallery.jsx'
@@ -134,7 +135,8 @@ export default function ReviewPanel({ onOpen, onClose }) {
       : (queueItem ? reviewQueueItemToStore(queueItem) : null))
 
   const tags = t?.tags || queueItem?.tags || NO_TAGS
-  const custom = useCustomFor(tags)
+  const custom = useCustomFor(tags, t?.customId)
+  const known = useKnownFields()
   const fieldValues = useFieldValues(currentId)
 
   const detailReady = !tempoApiEnabled() || (currentId ? readyIds.has(currentId) : false)
@@ -309,7 +311,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
 
   const showExamples = tabShown(custom, 'examples')
   const examples = showExamples ? (t.examples || []).slice(-3) : []
-  const filled = filledFields(custom, t.content, fieldValues)
+  const filled = filledFields(custom, t.content, fieldValues, known)
   const ready = detailReady && !detailLoading
   const bed = beds.find((b) => b.tempos.some((x) => x.id === t.id))
   const kind = flowerOf(bed, t)
@@ -379,6 +381,7 @@ export default function ReviewPanel({ onOpen, onClose }) {
               <>
                 {heading}
                 {tagRow}
+                <CustomsFailed />
                 {!ready ? (
                   <p className="muted">Loading content…</p>
                 ) : (

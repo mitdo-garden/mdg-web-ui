@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Eraser, Hand, Highlighter, Maximize2, Minimize2, Minus, Pen, Plus, Redo2, Trash2, Undo2 } from 'lucide-react'
-import { isInk } from '../customs.js'
+import { isInk } from '../fields.js'
 
 /**
  * Handwriting is kept as lines, not as a picture, so it stays small and sharp. Colours are kept by name, so they

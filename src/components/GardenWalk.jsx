@@ -11,7 +11,8 @@ import MediaGallery from './MediaGallery.jsx'
 import Plant from './Plant.jsx'
 import { FieldsView, filledFields } from './TempoFields.jsx'
 import PartSlot from '../parts.jsx'
-import { tabShown, useFieldValues, useCustomFor } from '../customs.js'
+import { CustomsFailed } from './CustomUsed.jsx'
+import { tabShown, useCustomFor, useFieldValues, useKnownFields } from '../customs.js'
 
 /** Full-screen stroll for showing what you know: one plant and its notes at a time. */
 export default function GardenWalk({ stops, onClose, onOpen }) {
@@ -26,8 +27,8 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
   const stop = stops[at]
   const t = state.tempos.find((x) => x.id === stop.id)
   const last = stops.length - 1
-  const custom = useCustomFor(t?.tags)
-  const filled = filledFields(custom, t?.content, useFieldValues(stop.id))
+  const custom = useCustomFor(t?.tags, t?.customId)
+  const filled = filledFields(custom, t?.content, useFieldValues(stop.id), useKnownFields())
 
   useEffect(() => {
     let active = true
@@ -91,6 +92,7 @@ export default function GardenWalk({ stops, onClose, onOpen }) {
           {t && <PartSlot key={t.id} slot="name" custom={custom} text={t.name} />}
         </div>
         {t?.tags?.length > 0 && <div className="tag-row">{t.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>}
+        <CustomsFailed />
         {loading && <p className="muted">Loading notes…</p>}
         {t && failed === t.id && (
           <p className="muted">The notes did not load. <button type="button" onClick={() => setAttempt((n) => n + 1)}>Try again</button></p>

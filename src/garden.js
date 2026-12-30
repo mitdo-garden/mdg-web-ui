@@ -8,6 +8,7 @@ import {
   deleteTempo,
   getTempo,
   patchTempo,
+  putTags,
   tempoApiEnabled,
 } from './tempoApi.js'
 import { dropFieldValues, loadWithFields, receiveFieldValues } from './customs.js'
@@ -84,6 +85,43 @@ export async function createAndDispatch(dispatch, body) {
   if (created?.id) receiveFieldValues(created)
   dispatchCreated(dispatch, created, payload)
   return created
+}
+
+const tagSaves = new Map() // by tempo: { wanted, saved, done }
+
+/**
+ * Show and save new tags with the customization chosen for them: `next` is { tags, customId }. One request at a time per
+ * tempo, so the last change wins. Returns '' or why it was not saved; the tempo then has its last saved tags again.
+ */
+export function saveTags(dispatch, tempo, next) {
+  const { id } = tempo
+  const show = (patch) => dispatch({ type: 'update', id, patch })
+  show(next)
+  if (!tempoApiEnabled()) return Promise.resolve('')
+  const running = tagSaves.get(id)
+  if (running) {
+    running.wanted = next
+    return running.done
+  }
+  const job = { wanted: next, saved: { tags: tempo.tags || [], customId: tempo.customId } }
+  tagSaves.set(id, job)
+  job.done = (async () => {
+    try {
+      while (job.saved !== job.wanted) {
+        const sent = job.wanted
+        await putTags(id, sent.tags, sent.customId)
+        job.saved = sent
+      }
+      return ''
+    } catch (err) {
+      console.error('save tags failed', err)
+      show(job.saved)
+      return err.status ? err.message : 'No connection to the garden.'
+    } finally {
+      tagSaves.delete(id)
+    }
+  })()
+  return job.done
 }
 
 export async function deleteAndDispatch(dispatch, id) {

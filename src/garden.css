@@ -329,6 +329,9 @@
 /* ===== Fields of a customized tempo, and the page that customizes them ===== */
 .field-input{width:100%;font-size:16px;padding:9px 12px}
 .custom-used{margin:8px 0 0}
+.custom-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.custom-choice .chip{padding:5px 13px;font-size:15px}
+@media (max-width:860px),(max-height:500px){.custom-choice .chip{min-height:40px}}
 .field-view{margin-bottom:18px}
 .field-view h2{margin-bottom:4px;font-size:15px;font-weight:600;color:var(--text2)}
 .field-view p{margin:0;font-size:17px;overflow-wrap:anywhere;white-space:pre-wrap}

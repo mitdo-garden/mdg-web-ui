@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite --mode development",
     "build": "vite build --mode production",
+    "test": "vitest run",
     "build:dev": "vite build --mode dev",
     "build:test": "vite build --mode test",
     "desktop:build": "vite build --mode desktop --base ./",
@@ -28,12 +29,16 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^6.1.2",
     "concurrently": "^9.1.2",
     "cross-env": "^10.1.0",
     "electron": "^37.7.1",
     "electron-builder": "^26.0.12",
+    "jsdom": "^29.1.1",
     "vite": "^8.3.4",
+    "vitest": "^5.1.2",
     "wait-on": "^8.0.5"
   },
   "build": {

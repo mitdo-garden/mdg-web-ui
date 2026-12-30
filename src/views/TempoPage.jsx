@@ -6,7 +6,9 @@ import NameInput from '../components/NameInput.jsx'
 import TagPicker from '../components/TagPicker.jsx'
 import { FieldEditor } from '../components/TempoFields.jsx'
 import PartSlot from '../parts.jsx'
-import { ATTACHMENTS_ID, CONTENT_ID, customName, fieldName, sendFieldValues, setFieldValues, shownFields, shownTabs, useFieldValues, useCustomFor, useSaveProblem, valueFor } from '../customs.js'
+import { fieldName, saveFieldText, sendFieldValues, shownFields, shownTabs, useCustomFor, useCustoms, useCustomsFailed, useFieldValues, useKnownFields, useSaveProblem } from '../customs.js'
+import { ATTACHMENTS_ID, CONTENT_ID, choiceFor, textOf } from '../fields.js'
+import CustomUsed from '../components/CustomUsed.jsx'
 import { Garland, SeasonBand } from '../components/SeasonFrame.jsx'
 import { flowerOf, groupBeds, hash, waterLabel } from '../beds.js'
 import { useStore } from '../store.jsx'
@@ -30,12 +32,11 @@ import {
   postExample,
   postMedia,
   postReview,
-  putTags,
   tempoApiEnabled,
   uploadMedia,
   tryTempo,
 } from '../tempoApi.js'
-import { apiUpdateTempo, deleteAndDispatch, ensureTempoDetail } from '../garden.js'
+import { apiUpdateTempo, deleteAndDispatch, ensureTempoDetail, saveTags } from '../garden.js'
 import { ExampleList } from '../components/InlineExample.jsx'
 
 function ContentLoading() {
@@ -102,7 +103,11 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
   copyRef.current = copyOpen
   const confirm = useConfirm()
   const closeRef = useRef(null)
-  const custom = useCustomFor(t?.tags)
+  const customs = useCustoms()
+  const customsFailed = useCustomsFailed()
+  const known = useKnownFields()
+  const custom = useCustomFor(t?.tags, t?.customId)
+  const [tagProblem, setTagProblem] = useState('')
   const fieldValues = useFieldValues(id)
   const saveProblem = useSaveProblem(id)
   const [attempt, setAttempt] = useState(0)
@@ -127,7 +132,7 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
     }
   }, [onBack])
 
-  useEffect(() => { setExampleDraft(''); setCopyOpen(false) }, [id])
+  useEffect(() => { setExampleDraft(''); setCopyOpen(false); setTagProblem('') }, [id])
 
   useEffect(() => {
     let active = true
@@ -297,17 +302,14 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
 
   const tags = t.tags || []
 
-  const addTag = async (tag) => {
-    const nextTags = [...tags, tag]
-    dispatch({ type: 'update', id: t.id, patch: { tags: nextTags } })
-    if (tempoApiEnabled()) await tryTempo(() => putTags(t.id, nextTags))
+  const changeTags = async (nextTags, customId) => {
+    setTagProblem('')
+    setTagProblem(await saveTags(dispatch, t, { tags: nextTags, customId }))
   }
-
-  const removeTag = async (tag) => {
-    const nextTags = tags.filter((x) => x !== tag)
-    dispatch({ type: 'update', id: t.id, patch: { tags: nextTags } })
-    if (tempoApiEnabled()) await tryTempo(() => putTags(t.id, nextTags))
-  }
+  // Without the customizations there is nothing to choose from: the tempo keeps its choice.
+  const withChoice = (nextTags) => changeTags(nextTags, customsFailed ? t.customId : choiceFor(customs, t, nextTags))
+  const addTag = (tag) => withChoice([...tags, tag])
+  const removeTag = (tag) => withChoice(tags.filter((x) => x !== tag))
 
   const rate = async (n) => {
     let schedule = null
@@ -454,7 +456,8 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
       <section className="card">
         <h2>Tags</h2>
         <TagPicker tags={tags} onAdd={addTag} onRemove={removeTag} />
-        {custom.id && <p className="sm muted custom-used">Customized by “{customName(custom)}”</p>}
+        {tagProblem && <p className="sm custom-note custom-warn" role="alert">Your last change here was not saved. {tagProblem}</p>}
+        <CustomUsed tags={tags} custom={custom} values={fieldValues} onChoose={(customId) => changeTags(tags, customId)} />
         {saveProblem && (
           <p className="sm custom-note custom-warn" role="alert">
             Your last changes are only in this browser. {saveProblem} <button type="button" onClick={() => sendFieldValues(t.id)}>Try again</button>
@@ -482,8 +485,8 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
             ) : (
               <FieldEditor
                 field={field}
-                value={(built ? t.content : valueFor(field, fieldValues[field.id])) ?? ''}
-                onSave={built ? saveContent : (value) => setFieldValues(t.id, { [field.id]: value })}
+                value={(built ? t.content : textOf(field, fieldValues, known)) ?? ''}
+                onSave={built ? saveContent : (value) => saveFieldText(t.id, field, value)}
               />
             )}
           </section>
@@ -499,6 +502,7 @@ export default function TempoPage({ id, tab: wantedTab, onTab, onBack }) {
             content: t.content,
             fields: fieldValues,
             tags: t.tags,
+            customId: custom.id,
             examples: t.examples,
             media: t.media,
             confidence: t.confidence,

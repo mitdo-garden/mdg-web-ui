@@ -187,6 +187,7 @@ function reducer(s, a) {
             examples: a.examples || [],
             media: a.media || [],
             tags: a.tags || [],
+            customId: a.customId || '',
             history: a.history || [],
             reminder: a.reminder || defaultReminder(),
           },

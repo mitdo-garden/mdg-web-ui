@@ -14,6 +14,7 @@ npm install
 npm run dev           # --mode development
 npm run build         # --mode production
 npm run build:test    # --mode test
+npm test              # unit tests (Vitest), next to the files as *.test.js(x)
 ```
 
 UI config: `src/config.js` + `.env.development` / `.env.test` / `.env.production`.  
@@ -36,8 +37,9 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** �
 - On a phone (`max-width:860px` or `max-height:500px`, also in `src/phone.js`) the sidebar becomes a bottom bar, the garden's tools sit in two rows on top, Plant and seasons at the bottom, and an upright screen gets taller bed rows.
 - The create, detail and review popups share one frame (`.tempo-peek.season-popup`), coloured by season in `src/garden.css`. No landscape picture inside a popup.
 - Production uses hash URLs (`/#/review`), so never read `window.location.pathname` or `.search` to find the screen or the filters. Use the router's location, and check navigation on a production build.
-- "Tempo customize" (`/customize`, never called "layout" in the UI) decides what a tempo shows, by its tags: tab order and which tabs show, the fields and Attachments in Content, and extra components. The page is a list; creating or updating one opens a large popup that looks like the tempo popup and is edited in place, saved with a button. It applies when the tempo has all of its tags, whatever other tags it has; more tags win, then the older one. One customization cannot have all tags of another: `tagsProblem` says so in the popup, and the service refuses it (`tags_clash`). Without a match the popup is the standard one, and that must not change. Content cannot be hidden, because the tags are there.
+- "Tempo customize" (`/customize`, never called "layout" in the UI) decides what a tempo shows, by its tags: tab order and which tabs show, the fields and Attachments in Content, and extra components. The page is a list; creating or updating one opens a large popup that looks like the tempo popup and is edited in place, saved with a button. It fits a tempo that has all of its tags, whatever other tags it has. If several fit, the tempo popup offers them under the tags, shows the chosen one live, and stores it on the tempo (`customId`, saved with the tags by `saveTags`); there is no priority to manage. The tempo keeps its customization while that fits. Without a choice the one with more tags is used, then the older one; mdg-tempo-svc has the same rule (`UsedCustom`), because a customization that a tempo uses cannot be deleted. Without a match the popup is the standard one, and that must not change. Content cannot be hidden, because the tags are there.
 - Customizations (`/tempos/customs`) and the text of their fields (`fieldValues` on a tempo, saved with `PATCH /tempos/:id/fields`) are stored by mdg-tempo-svc. Only `src/customs.js` handles them. A text stays in localStorage (`mitdo-tempo-unsaved-v1:<user id>:<tempo id>`) until the service has it, and is sent again on the next visit, on reconnect or with "Try again"; the tempo popup says so meanwhile. Load a tempo through `loadWithFields`, so its texts arrive with it. The `content` field is always `tempo.content`; never move or copy it, and always show it when it has text. Attachments likewise always show when there are any.
+- Fields with the same name and type (capitals and spaces aside) are the same field in every customization, and a tempo has one text for it: always read with `textOf` and write with `saveFieldText`. Nothing written is ever deleted by a switch: texts without a field are named under the tags ("Not shown here"). The rules are in `src/fields.js`, without storage or React.
 - Extra components are written in code and listed in `src/parts.jsx`; a customization only switches them on. The first two say the word and its examples aloud with the browser's `speechSynthesis` (`en-US`). One slider beside the name sets the speed for both (0.4 to 1.5, 1 at first), kept in localStorage only.
 - Confidence is the growth stage, the meter color and the 1–5 control. Do not add a sentence that restates it.
 - Dark mode is the sidebar switch (`theme`: `light` | `dark` | `system`). Persist it. `system` follows the device until the user flips the switch.
@@ -70,10 +72,12 @@ src/components/MediaGallery.jsx attachments: pictures, video, sound, files, full
 src/components/SeasonPicker.jsx season choice in the garden and on sign-in
 src/components/SeasonFrame.jsx season trim and coloured top band of the create, detail and review popups
 src/components/GrowthPicker.jsx confidence 1–5 as growth stages
-src/customs.js        tempo customize: customizations by tag and the text of their fields; storage and matching
+src/fields.js         rules of Tempo customize: which customization a tempo uses, which text belongs in which field
+src/customs.js        storage of customizations and of the text of their fields
 src/parts.jsx         extra components a customization can switch on
 src/views/CustomizeView.jsx    /customize: the list
 src/components/CustomizePopup.jsx /customize/:id: the popup edited in place, with a preview
+src/components/CustomUsed.jsx  under a tempo's tags: its customization, the choice, texts not shown
 src/components/TempoFields.jsx one field to edit or read, by type
 src/components/Handwriting.jsx handwriting field: pen, highlighter, eraser, colours; stored as lines in the field's text
 src/components/SortableList.jsx rows or tabs ordered by dragging or arrow keys

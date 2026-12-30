@@ -4,9 +4,10 @@ import { Eye, EyeOff, GripVertical, Paperclip, PenLine, Pencil, Plus, Trash2, X 
 import { useStore } from '../store.jsx'
 import { useDarkMode } from '../theme.js'
 import {
-  ATTACHMENTS_ID, BUILT_IN, CONTENT_ID, FIELD_TYPES, TAB_LABEL, customFor, customName, deleteCustom, fieldName, newCustom, newField,
-  saveCustom, shownTabs, tagsProblem, useCustoms,
+  BUILT_IN, FIELD_TYPES, TAB_LABEL, customFor, customName, deleteCustom, fieldName, newCustom, newField,
+  saveCustom, shownTabs,
 } from '../customs.js'
+import { ATTACHMENTS_ID, CONTENT_ID, repeatedField } from '../fields.js'
 import PartSlot, { PARTS } from '../parts.jsx'
 import { useConfirm } from './ConfirmDialog.jsx'
 import MarkdownPreview from './MarkdownPreview.jsx'
@@ -38,7 +39,7 @@ function Preview({ custom, actions }) {
   const tabs = shownTabs(custom)
   const [chosen, setTab] = useState(null)
   const tab = tabs.some(([id]) => id === chosen) ? chosen : tabs[0][0]
-  const name = state.tempos.find((t) => customFor([custom], t.tags).id === custom.id)?.name || 'Tempo name'
+  const name = state.tempos.find((t) => customFor([custom], t).id === custom.id)?.name || 'Tempo name'
 
   return (
     <>
@@ -146,7 +147,6 @@ function FieldBlock({ field, grip, place, fresh, onChange, onRemove }) {
 
 /** A tempo popup you change in place: its name, tags, tabs, fields and extra components. */
 export default function CustomizePopup({ id, saved, onClose }) {
-  const customs = useCustoms()
   const confirm = useConfirm()
   const { dark } = useDarkMode()
   const [custom, setCustom] = useState(() => drafts.get(id) || saved || newCustom())
@@ -158,7 +158,9 @@ export default function CustomizePopup({ id, saved, onClose }) {
   const nameRef = useRef(null)
   const closeRef = useRef(null)
   const dirty = drafts.has(id)
-  const clash = tagsProblem(customs, custom)
+  const repeated = repeatedField(custom)
+  const wrong = !custom.tags.length ? 'Add a tag first.'
+    : repeated ? `Two fields are named “${repeated.name.trim()}” with the same type. Rename or remove one.` : ''
   const missing = BUILT_IN.filter((f) => !custom.fields.some((x) => x.id === f.id))
   const shown = custom.tabs.find((t) => t.id === tab)
 
@@ -222,7 +224,7 @@ export default function CustomizePopup({ id, saved, onClose }) {
   const remove = async () => {
     const ok = await confirm({
       title: `Delete “${customName(saved)}”?`,
-      message: 'Tempos that use it go back to the standard popup, or to another customization that fits. What you wrote in its fields is kept, but no longer shown.',
+      message: 'This works only while no tempo uses it.',
     })
     if (!ok) return
     store(() => deleteCustom(id))
@@ -286,8 +288,7 @@ export default function CustomizePopup({ id, saved, onClose }) {
                         onAdd={(tag) => set({ tags: [...custom.tags, tag] })}
                         onRemove={(tag) => set({ tags: custom.tags.filter((x) => x !== tag) })}
                       />
-                      <p className="sm muted custom-note">Used by tempos that have all of these tags; other tags do not matter. If several fit, the one with more tags wins.</p>
-                      {clash && <p className="sm custom-note custom-warn" role="status">{clash}</p>}
+                      <p className="sm muted custom-note">Used by tempos that have all of these tags; other tags do not matter. If a tempo fits several customizations, you choose one on that tempo.</p>
                     </section>
                     <SortableList className="field-list" items={custom.fields} onSort={(fields) => set({ fields })}>
                       {(field, grip, i) => (
@@ -336,9 +337,9 @@ export default function CustomizePopup({ id, saved, onClose }) {
           )}
           <div className="create-tempo-foot">
             {saved && <button type="button" className="ghost custom-delete" disabled={busy} onClick={remove}><Trash2 size={15} aria-hidden /> Delete</button>}
-            <span className={`sm custom-status ${problem || clash ? 'custom-warn' : 'muted'}`} role="status">{problem || (!custom.tags.length ? 'Add a tag first.' : clash ? 'Change the tags first.' : dirty && saved ? 'Changes not saved yet.' : '')}</span>
+            <span className={`sm custom-status ${problem || repeated ? 'custom-warn' : 'muted'}`} role="status">{problem || wrong || (dirty && saved ? 'Changes not saved yet.' : '')}</span>
             <button type="button" className="ghost" disabled={busy} onClick={cancel}>Cancel</button>
-            <button type="button" className="primary" disabled={busy || !custom.tags.length || Boolean(clash) || (saved && !dirty)} onClick={() => store(() => saveCustom(custom))}>{busy ? 'Saving…' : saved ? 'Update' : 'Create'}</button>
+            <button type="button" className="primary" disabled={busy || Boolean(wrong) || (saved && !dirty)} onClick={() => store(() => saveCustom(custom))}>{busy ? 'Saving…' : saved ? 'Update' : 'Create'}</button>
           </div>
         </div>
       </div>

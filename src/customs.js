@@ -1,12 +1,14 @@
 /**
  * Tempo customize: which tabs, fields and extra components a tempo shows, chosen by its tags.
- * Stored by mdg-tempo-svc. A field's text is also kept in this browser until the service has it, so it survives a failed save.
+ * The rules are in fields.js; here they are stored, by mdg-tempo-svc. A field's text is also kept in this browser until
+ * the service has it, so it survives a failed save.
  *
  * custom: { id, name, tags: [], tabs: [{ id, on }], fields: [{ id, name, type, value }], parts: [] }
  * `fields` is the order inside the Content tab. `content` and `attachments` in it are the built-in ones.
  * The `content` field is tempo.content and is never stored here.
  */
 import { useMemo, useSyncExternalStore } from 'react'
+import { ATTACHMENTS_ID, CONTENT_ID, changeText, knownFields, lostFields, renewChangedFields, usedCustom } from './fields.js'
 import { normalizeTag } from './tagSuggest.js'
 import { createCustom, getCustoms, patchFieldValues, putCustom, removeCustom, tempoApiEnabled } from './tempoApi.js'
 
@@ -27,9 +29,7 @@ export const FIELD_TYPES = [
   ['drawing', 'Handwriting'],
 ]
 
-export const CONTENT_ID = 'content'
 export const contentField = () => ({ id: CONTENT_ID, name: 'Content', type: 'markdown', value: '' })
-export const ATTACHMENTS_ID = 'attachments'
 export const attachmentsField = () => ({ id: ATTACHMENTS_ID, name: 'Attachments', type: 'attachments', value: '' })
 export const BUILT_IN = [contentField(), attachmentsField()]
 const allTabs = () => TABS.map(([id]) => ({ id, on: true }))
@@ -47,20 +47,20 @@ const PRESETS = [{
   parts: ['speak-word', 'speak-examples'],
 }]
 
-// Tags are typed by hand, and this spelling is in use.
-const SAME_TAG = { vocabolary: 'vocabulary' }
-const tagKey = (tag) => { const name = normalizeTag(tag); return SAME_TAG[name] || name }
-
 // ---- storage ----
 
-/** values: texts by tempo and field, with those not saved yet. unsaved: only these. problems: why, by tempo. */
-const fresh = () => ({ customs: PRESETS, failed: false, values: {}, unsaved: {}, problems: {} })
+/**
+ * customs: oldest first. past: fields they had before; known: these and the present ones.
+ * values: texts by tempo and field, with those not saved yet. unsaved: only these. problems: why, by tempo.
+ */
+const fresh = () => ({ customs: PRESETS, past: [], known: knownFields(PRESETS), failed: false, values: {}, unsaved: {}, problems: {} })
 const listeners = new Set()
 let user = null
 let data = fresh()
 
 function update(patch) {
   data = { ...data, ...patch }
+  if (patch.customs || patch.past) data.known = knownFields(data.customs, data.past)
   listeners.forEach((tell) => tell())
 }
 
@@ -101,7 +101,9 @@ export async function loadCustoms() {
   try {
     let answer = await getCustoms()
     if (owner === user && await moveOldStorage(owner, list(answer?.customs).map(clean))) answer = await getCustoms()
-    if (owner === user) update({ customs: list(answer?.customs).map(clean), failed: false })
+    if (owner !== user) return
+    const past = list(answer?.pastFields).filter((f) => f?.id).map((f) => ({ id: String(f.id), name: String(f.name || ''), type: String(f.type) }))
+    update({ customs: list(answer?.customs).map(clean), past, failed: false })
   } catch (err) {
     console.error('load customs failed', err)
     if (owner === user) update({ failed: true })
@@ -117,11 +119,10 @@ async function moveOldStorage(owner, stored) {
   const same = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b))
   const customs = list(old.customs).filter((c) => c?.id).map(clean)
   let changed = false
-  // First, so that its tags are free again.
   for (const preset of PRESETS) {
     const there = stored.find((c) => c.id === preset.id)
     if (there && same(there, preset) && !customs.some((c) => c.id === preset.id)) {
-      await removeCustom(preset.id)
+      await removeCustom(preset.id).catch((err) => { if (err.code !== 'in_use') throw err })
       changed = true
     }
   }
@@ -134,7 +135,7 @@ async function moveOldStorage(owner, stored) {
       await (there ? putCustom(custom) : createCustom(custom))
       changed = true
     } catch (err) {
-      if (err.status !== 400 && err.code !== 'tags_clash') throw err
+      if (err.status !== 400) throw err
       console.error('customization not moved', custom, err)
     }
   }
@@ -151,28 +152,35 @@ const subscribe = (tell) => { listeners.add(tell); return () => listeners.delete
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
 export const useCustoms = () => useSyncExternalStore(subscribe, () => data.customs)
+/** All fields a tempo can have text for, to find the text of a field and to name those not shown. */
+export const useKnownFields = () => useSyncExternalStore(subscribe, () => data.known)
 export const useCustomsFailed = () => useSyncExternalStore(subscribe, () => data.failed)
 
 export const newCustom = () => ({ ...STANDARD, id: newId('c'), tabs: allTabs() })
 
 /** Create it, or update the one with the same id. Throws if it could not be saved. */
-export async function saveCustom(custom) {
-  const known = data.customs.some((c) => c.id === custom.id)
+export async function saveCustom(draft) {
+  const old = data.customs.find((c) => c.id === draft.id)
+  const custom = renewChangedFields(draft, old, () => newId('f'))
   let saved = custom
   if (tempoApiEnabled()) {
-    saved = clean(await (known ? putCustom(custom) : createCustom(custom).catch((err) => {
+    saved = clean(await (old ? putCustom(custom) : createCustom(custom).catch((err) => {
       // An earlier try got through, but its answer did not.
       if (err.code === 'conflict') return putCustom(custom)
       throw err
     })))
   }
-  update({ customs: known ? data.customs.map((c) => (c.id === saved.id ? saved : c)) : [...data.customs, saved] })
+  update({
+    customs: old ? data.customs.map((c) => (c.id === saved.id ? saved : c)) : [...data.customs, saved],
+    past: [...data.past, ...lostFields(old, saved)],
+  })
 }
 
-/** The text saved in its fields stays, so nothing written on a tempo is lost with a customization. */
+/** Throws if a tempo still uses it. Texts of its fields that tempos are not showing now stay on them. */
 export async function deleteCustom(id) {
   if (tempoApiEnabled()) await removeCustom(id).catch((err) => { if (err.status !== 404) throw err })
-  update({ customs: data.customs.filter((l) => l.id !== id) })
+  const old = data.customs.find((c) => c.id === id)
+  update({ customs: data.customs.filter((c) => c.id !== id), past: [...data.past, ...lostFields(old)] })
 }
 
 export const newField = (type) => ({ id: newId('f'), name: '', type, value: '' })
@@ -238,7 +246,12 @@ async function send(id) {
 }
 
 const sendAll = () => Object.keys(data.unsaved).forEach(sendFieldValues)
-if (typeof window !== 'undefined') window.addEventListener('online', sendAll)
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    if (data.failed) loadCustoms()
+    sendAll()
+  })
+}
 
 const NO_VALUES = {}
 export const useFieldValues = (tempoId) => useSyncExternalStore(subscribe, () => data.values[tempoId] || NO_VALUES)
@@ -251,6 +264,11 @@ export function setFieldValues(tempoId, patch) {
   if (!tempoApiEnabled()) return
   keep(tempoId, { ...data.unsaved[tempoId], ...patch })
   sendFieldValues(tempoId)
+}
+
+/** Save the text of one field. If it was shown from the same field elsewhere, it moves here. */
+export function saveFieldText(tempoId, field, text) {
+  setFieldValues(tempoId, changeText(field, text, data.values[tempoId] || NO_VALUES, data.known))
 }
 
 /** Take the field texts from the service's answer. */
@@ -270,51 +288,13 @@ export function dropFieldValues(tempoId) {
   update({ values: without(data.values, tempoId), problems: without(data.problems, tempoId) })
 }
 
-export const isInk = (value) => String(value || '').startsWith('{"ink":')
-
-/** A field's text. If its type was changed between handwriting and text, the old value is kept but not shown. */
-export function valueFor(field, value) {
-  return isInk(value) === (field.type === 'drawing') ? value ?? '' : ''
-}
-
 // ---- choosing ----
 
-/**
- * The customization whose tags are all on the tempo, which may have other tags too.
- * If several fit, the one with more tags wins, then the older one.
- */
-export function customFor(customs, tags) {
-  const have = new Set((tags || []).map(tagKey))
-  let best = null
-  for (const custom of customs) {
-    if (!custom.tags.length || !custom.tags.every((tag) => have.has(tagKey(tag)))) continue
-    if (!best || custom.tags.length > best.tags.length) best = custom
-  }
-  return best || STANDARD
-}
+export const customFor = (customs, tempo) => usedCustom(customs, tempo) || STANDARD
 
-export function useCustomFor(tags) {
+export function useCustomFor(tags, customId) {
   const customs = useCustoms()
-  return useMemo(() => customFor(customs, tags), [customs, tags])
-}
-
-/**
- * One customization cannot have all tags of another, whichever was there first. The service refuses it too.
- * Returns what to change, or '' if the tags are fine.
- */
-export function tagsProblem(customs, { id, tags }) {
-  if (!tags.length) return ''
-  const hasAll = (many, few) => few.every((tag) => many.some((other) => tagKey(other) === tagKey(tag)))
-  for (const other of customs) {
-    if (other.id === id || !other.tags.length) continue
-    const name = `“${customName(other)}” (${other.tags.join(' + ')})`
-    const inOther = hasAll(other.tags, tags)
-    const inThis = hasAll(tags, other.tags)
-    if (inOther && inThis) return `${name} already has these tags. Use at least one other tag here.`
-    if (inThis) return `These are all the tags of ${name} and more. Remove one that it has.`
-    if (inOther) return `${name} already has all of these tags. Add one that it does not have.`
-  }
-  return ''
+  return useMemo(() => customFor(customs, { tags, customId }), [customs, tags, customId])
 }
 
 export const shownTabs = (custom) => custom.tabs.filter((t) => t.on).map((t) => [t.id, TAB_LABEL[t.id]])
