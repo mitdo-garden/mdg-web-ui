@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hash } from './beds.js'
 import { CHIMNEY, LANTERN, cabinParts, seasonParts } from './cabin3d.js'
-import { ANIMALS, HATCHES, THINGS } from './creatures.js'
+import { ANIMALS, furMaterial } from './animals3d.js'
 import { groundGeometry, landFor, undergrowth, woodland } from './landscape3d.js'
 import { createLife, windy } from './life3d.js'
 import { lookFor } from './looks3d.js'
@@ -138,11 +138,11 @@ function label(look, { name, when = '', meter = 0, thirsty = false, big = false 
 
 /* ---------- layout ---------- */
 
-const isPlant = (t) => !ANIMALS.includes(t.kind) && !THINGS.includes(t.kind)
+const isPlant = (t) => !ANIMALS.includes(t.kind)
 
 /** Beds side by side in rows, about as wide as the view. `tall` is for an upright phone. */
 export function layoutBeds(beds, tall = false) {
-  // Only plants stand in a bed. Animals and things are outside, on the lawn.
+  // Only plants stand in a bed. Animals are outside, on the lawn.
   const outside = beds.flatMap((bed) => bed.tempos.filter((t) => !isPlant(t)).map((t) => ({ ...t, bed: bed.key })))
   const plots = beds.map((bed) => ({ ...bed, tempos: bed.tempos.filter(isPlant) })).filter((bed) => bed.tempos.length).map((bed) => {
     const cols = Math.max(1, Math.ceil(Math.sqrt(bed.tempos.length * (tall ? 1.1 : 1.7))))
@@ -201,6 +201,7 @@ export function createGarden(host, { onPick }) {
 
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide })
   const leafy = windy(solid)
+  const fur = furMaterial()
   const plants = new Map()
   const cache = new Map()
   const seen = new Map()
@@ -240,7 +241,7 @@ export function createGarden(host, { onPick }) {
     content.traverse((o) => {
       if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); return }
       if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose()
-      if (o.material && o.material !== solid && o.material !== leafy) o.material.dispose()
+      if (o.material && ![solid, leafy, fur].includes(o.material)) o.material.dispose()
       if (o.isLight || o.isInstancedMesh) o.dispose?.()
     })
     plants.clear()
@@ -282,7 +283,7 @@ export function createGarden(host, { onPick }) {
     for (const m of [cabin, panes]) { m.scale.setScalar(land.scale); m.position.z = land.cabin }
 
     life = createLife({
-      land, look, dark, plots: plan.plots, smoke: home(...CHIMNEY), material: solid,
+      land, look, dark, plots: plan.plots, smoke: home(...CHIMNEY), material: solid, fur,
       trees: woods.spots, rabbits: plan.outside.some((t) => ANIMALS.includes(t.kind)) ? 0 : 3,
     })
     content.add(life.group)
@@ -350,7 +351,7 @@ export function createGarden(host, { onPick }) {
     let order = 0
     /** One tempo with its label, standing on `ground`. */
     const put = (t, px, pz, ground, seed) => {
-      const mesh = new THREE.Mesh(geometryFor(t.kind, t.stage, t.thirst, seed % 4), solid)
+      const mesh = new THREE.Mesh(geometryFor(t.kind, t.stage, t.thirst, isPlant(t) ? seed % 4 : 0), isPlant(t) ? solid : fur)
       mesh.position.set(px, ground ? ground - 0.02 : 0, pz)
       mesh.castShadow = true
       mesh.receiveShadow = true
@@ -361,7 +362,7 @@ export function createGarden(host, { onPick }) {
       seen.set(t.id, t.stage)
       const p = {
         mesh, tag, ground, bed: t.bed, home: tag.position.clone(), top: mesh.geometry.boundingBox.max.y, phase: seed % 63,
-        moves: isPlant(t) ? 'plant' : ANIMALS.includes(t.kind) ? 'animal' : '', born: changed && !calm ? now + Math.min(900, order * 35) : 0,
+        moves: isPlant(t) ? 'plant' : 'animal', born: changed && !calm ? now + Math.min(900, order * 35) : 0,
       }
       plants.set(t.id, p)
       order += 1
@@ -390,24 +391,22 @@ export function createGarden(host, { onPick }) {
       })
     }
 
-    // Outside: things and eggs stand still, every animal runs about.
-    const places = placeOutside(plan.outside, plan.plots, plan.radius)
-    const herded = []
-    for (const t of plan.outside) {
-      const home = places.get(t.id)
-      const beast = ANIMALS.includes(t.kind)
-      const roams = beast && !(t.stage === 1 && HATCHES.includes(t.kind))
+    // The animals run about outside. One that keeps its home goes on from where it was.
+    const homes = placeOutside(plan.outside, plan.plots, plan.radius)
+    const herded = plan.outside.map((t) => {
+      const home = homes.get(t.id)
       const was = beasts.get(t.id)
-      const stays = roams && was && Math.hypot(was.home.x - home.x, was.home.z - home.z) < 0.01
-      const at = stays ? was : { id: t.id, kind: t.kind, x: home.x, z: home.z, home, facing: beast ? (rand(t.id) - 0.5) * 1.8 : 0 }
-      at.slow = t.thirst > 0
-      if (roams) { herded.push(at); beasts.set(t.id, at) } else beasts.delete(t.id)
-      const p = put(t, at.x, at.z, 0, hash(t.id))
-      p.mesh.rotation.set(0, at.facing, 0, 'YXZ')
-      if (roams) p.beast = at
-    }
+      const beast = was && Math.hypot(was.home.x - home.x, was.home.z - home.z) < 0.01 ? was
+        : { id: t.id, kind: t.kind, x: home.x, z: home.z, home, facing: (rand(t.id) - 0.5) * 1.8 }
+      beast.slow = t.thirst > 0
+      beasts.set(t.id, beast)
+      const p = put(t, beast.x, beast.z, 0, hash(t.id))
+      p.mesh.rotation.set(0, beast.facing, 0, 'YXZ')
+      p.beast = beast
+      return beast
+    })
     for (const id of beasts.keys()) if (!plants.has(id)) beasts.delete(id)
-    herd = createHerd(herded, { plots: plan.plots, radius: plan.radius, things: plan.outside.filter((t) => !herded.some((b) => b.id === t.id)).map((t) => places.get(t.id)) })
+    herd = createHerd(herded, plan)
 
     ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 6, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: look.thirst }))
     ring.visible = false
@@ -590,13 +589,15 @@ export function createGarden(host, { onPick }) {
         const k = p.born ? Math.min(1, Math.max(0.01, (now - p.born) / 700)) : 1
         p.mesh.scale.setScalar(k === 1 ? (p === plants.get(marked) ? 1.12 : 1) : 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2)
         if (p.moves === 'plant') p.mesh.rotation.z = Math.sin(s * 1.1 + p.phase) * 0.028
-        else if (p.moves) {
-          p.mesh.scale.y *= 1 + Math.sin(s * (p.beast ? 2.2 : 1.2) + p.phase) * 0.022
+        else {
+          p.mesh.scale.y *= 1 + Math.sin(s * 2.2 + p.phase) * 0.022
           if (p.beast) {
             const { x, z, facing, hop, stride } = p.beast
-            const size = p.top * 0.26
-            p.mesh.position.set(x, Math.abs(Math.sin(stride)) * hop * size, z)
-            p.mesh.rotation.set(-Math.cos(stride * (hop === 1 ? 2 : 1)) * hop * 0.22, facing, 0)
+            // A rabbit hops as a whole; the others step, bob and sway a little.
+            const hops = hop === 1
+            p.mesh.position.set(x, Math.abs(Math.sin(stride)) * p.top * (hops ? 0.2 : hop * 0.09), z)
+            p.mesh.rotation.set(hops ? -Math.sin(stride * 2) * 0.2 : 0, facing, hops ? 0 : Math.sin(stride) * hop * 0.12)
+            p.mesh.morphTargetInfluences[0] = hop ? Math.sin(stride) : 0
             p.home.set(x, 0.2, z + LABEL)
           }
         }
@@ -748,6 +749,7 @@ export function createGarden(host, { onPick }) {
       clear()
       cache.forEach((g) => g.dispose())
       solid.dispose()
+      fur.dispose()
       leafy.dispose()
       renderer.dispose()
       renderer.forceContextLoss()

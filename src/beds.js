@@ -2,8 +2,8 @@
  * Garden layout, worked out in the browser from tags. Nothing here is stored:
  * a bed is only a tag, or a combination of tags, that several loaded tempos share.
  */
+import { ANIMALS } from './animals3d.js'
 import { KINDS, OTHERS, SPECIES } from './components/Plant.jsx'
-import { ANIMALS, THINGS } from './creatures.js'
 import { DAY, isDue, rel } from './lib.js'
 
 export const MIXED = 'Mixed border'
@@ -43,6 +43,26 @@ function speciesFor(key, keep = true) {
   try {
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(planted)))
   } catch { /* the flower still holds for this visit */ }
+  return pick
+}
+
+// Each animal tempo takes the least used animal, rabbit first, and keeps it on this device.
+const HERD = 'mitdo-garden-animals'
+const tamed = new Map()
+try {
+  for (const [id, kind] of Object.entries(JSON.parse(localStorage.getItem(HERD) || '{}'))) if (ANIMALS.includes(kind)) tamed.set(id, kind)
+} catch { /* start with an empty lawn */ }
+
+function animalFor(id, keep) {
+  if (tamed.has(id)) return tamed.get(id)
+  const uses = Object.fromEntries(ANIMALS.map((kind) => [kind, 0]))
+  for (const kind of tamed.values()) uses[kind] += 1
+  const pick = ANIMALS.reduce((best, kind) => (uses[kind] < uses[best] ? kind : best))
+  if (!keep) return pick
+  tamed.set(id, pick)
+  try {
+    localStorage.setItem(HERD, JSON.stringify(Object.fromEntries(tamed)))
+  } catch { /* the animal still holds for this visit */ }
   return pick
 }
 
@@ -111,20 +131,21 @@ export function groupBeds(tempos = []) {
     .map((bed) => ({ ...bed, due: bed.tempos.filter(isDue).length }))
 }
 
-/** What a topic grows: mostly its own plant, with three other plants. An animal and a garden thing live on the lawn outside. */
+/** What a topic grows: mostly its own plant, with three other plants. Its animals live on the lawn outside. */
 function mixFor(key, keep) {
   const lead = speciesFor(key, keep)
   const start = hash(`${key}+`)
   const from = (list, n) => list.filter((kind) => kind !== lead)[(start + n) % list.filter((kind) => kind !== lead).length]
   const flowers = SPECIES.filter((kind) => !OTHERS.includes(kind))
-  return [lead, lead, from(flowers, 0), from(flowers, 5), from(OTHERS, 0), from(ANIMALS, 0), from(THINGS, 0)]
+  return [lead, lead, from(flowers, 0), from(flowers, 5), from(OTHERS, 0), ANIMALS[0], ANIMALS[0]]
 }
 
 /**
- * Plant, animal or garden thing for one tempo. The mixed border and open ground grow a bit of everything.
+ * Plant or animal for one tempo. The mixed border and open ground grow a bit of everything.
  * Pass `keep` false for a draft, so a tag that is never planted claims no plant.
  */
 export function flowerOf(bed, tempo, keep = true) {
   const kinds = bed?.tag ? mixFor(bed.tag, keep) : KINDS
-  return kinds[hash(`${tempo.id}*`) % kinds.length]
+  const kind = kinds[hash(`${tempo.id}*`) % kinds.length]
+  return ANIMALS.includes(kind) ? animalFor(String(tempo.id), keep) : kind
 }

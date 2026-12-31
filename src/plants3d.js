@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LOOK, STRAW, greensFor, mix } from './components/Plant.jsx'
-import { ANIMALS, shapesOf } from './creatures.js'
+import { ANIMALS, animalGeometry } from './animals3d.js'
 import { ball, blade, paint } from './shapes3d.js'
 
 /** Far apart on purpose: what you know well should stand out from what you do not. */
@@ -218,21 +218,9 @@ function joined(parts) {
 
 const OTHER = { cactus, tomato, orange, mushroom }
 
-/** An animal or a garden thing: see creatures.js. */
-function creature(kind, level, thirst, variant) {
-  return shapesOf(kind, level, thirst).map((s) => {
-    const g = s.shape === 'box' ? new THREE.BoxGeometry(...s.size)
-      : s.shape === 'tube' ? new THREE.CylinderGeometry(s.top, s.bottom, s.height, 12)
-        : new THREE.IcosahedronGeometry(1, Math.max(...s.size) > 0.12 ? 2 : 1).scale(...s.size)
-    g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...s.turn)).setPosition(...s.at))
-    // Animals turn by themselves.
-    return paint(g, s.color).rotateY(ANIMALS.includes(kind) ? 0 : (variant - 1.5) * 0.4)
-  })
-}
-
 /** One merged mesh per plant keeps a big garden cheap to draw. Its `boundingBox` says how tall it is. */
 export function plantGeometry(kind, level, thirst, variant) {
-  if (!LOOK[kind]) return joined(creature(kind, level, thirst, variant))
+  if (ANIMALS.includes(kind)) return animalGeometry(kind, level, thirst)
   const dry = DRY[thirst]
   const droop = thirst > 0
   const c = LOOK[kind].slice(0, 3).map((hex) => mix(hex, STRAW, dry * 0.8))

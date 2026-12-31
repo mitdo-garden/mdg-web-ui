@@ -1,12 +1,18 @@
 import { memo } from 'react'
-import { ANIMALS, THINGS, flat, mix, shapesOf } from '../creatures.js'
+import { ANIMALS, animalPicture } from '../animals3d.js'
+
+export function mix(a, b, k) {
+  if (!k) return a
+  const at = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)
+  return `#${[0, 1, 2].map((i) => Math.round(at(a, i) * (1 - k) + at(b, i) * k).toString(16).padStart(2, '0')).join('')}`
+}
 
 /** Plants that are not a flower on a stem. */
 export const OTHERS = ['cactus', 'tomato', 'orange', 'mushroom']
 export const SPECIES = ['poppy', 'sunflower', 'lavender', 'tulip', 'daisy', 'allium', 'bluebell', 'marigold', 'rose', 'lily', 'hydrangea', 'foxglove', ...OTHERS]
 
 /** Everything a tempo can be. */
-export const KINDS = [...SPECIES, ...ANIMALS, ...THINGS]
+export const KINDS = [...SPECIES, ...ANIMALS]
 
 /* petal (or fruit, or cap), the same in shade, centre, leaf shape */
 export const LOOK = {
@@ -31,7 +37,6 @@ export const STRAW = '#a9945f'
 const HEIGHT = [16, 34, 60, 88, 110]
 const GROUND = 146
 
-export { mix }
 
 /** Leaves: dull and greyish while a tempo is hardly known, deep green when it is known well. `dry` 0–1 turns them to straw. */
 export function greensFor(level, dry = 0) {
@@ -336,28 +341,8 @@ function Fruits({ level, c, green, h }) {
 
 const FLAT = 74 // one unit of the 3D garden in these drawings
 
-/** An animal or a garden thing, from the same shapes as in the 3D garden. */
-function Creature({ kind, level, thirst, seed }) {
-  const n = (v) => v.toFixed(1)
-  return (
-    <g transform={`translate(60 ${GROUND})`}>
-      {flat(shapesOf(kind, level, thirst), seed % 2 ? 0.5 : -0.5).map((s, i) => {
-        const shade = mix(s.color, '#3a2a3c', 0.2)
-        if (s.points) return <polygon key={i} points={s.points.map(([x, y]) => `${n(x * FLAT)},${n(y * FLAT)}`).join(' ')} fill={s.color} stroke={shade} strokeWidth=".6" strokeLinejoin="round" />
-        const [rx, ry] = [s.rx * FLAT, s.ry * FLAT]
-        return (
-          <g key={i} transform={`translate(${n(s.x * FLAT)} ${n(s.y * FLAT)})`}>
-            <ellipse rx={n(rx)} ry={n(ry)} fill={rx > 4 ? shade : s.color} transform={`rotate(${n(s.turn)})`} />
-            {rx > 4 && <ellipse cy={n(-ry * 0.09)} rx={n(rx * 0.94)} ry={n(ry * 0.88)} fill={s.color} transform={`rotate(${n(s.turn)})`} />}
-          </g>
-        )
-      })}
-    </g>
-  )
-}
-
 /**
- * One tempo as a plant, an animal or a garden thing. `stage` 1–5 is its confidence: sprout, seedling, first bud, first flower, full bloom.
+ * One tempo as a plant or an animal. `stage` 1–5 is its confidence: sprout, seedling, first bud, first flower, full bloom.
  * `thirst` 0 fresh, 1 due, 2 overdue. `seed` gives each plant its own lean and height.
  */
 function Plant({ kind = 'daisy', stage = 1, thirst = 0, seed = 0, className = '', ...place }) {
@@ -367,7 +352,7 @@ function Plant({ kind = 'daisy', stage = 1, thirst = 0, seed = 0, className = ''
     return (
       <svg className={`plant ${className}`} viewBox="0 0 120 152" {...place} aria-hidden focusable="false">
         <ellipse cx="60" cy="147" rx={10 + level * 7} ry="4" fill="#2a170b" opacity=".32" />
-        <g className="plant-sway"><Creature kind={kind} level={level} thirst={thirst} seed={seed} /></g>
+        <g className="plant-sway"><image href={animalPicture(kind, level, thirst, seed % 2 ? 0.55 : -0.55, FLAT, GROUND)} width="120" height="152" /></g>
       </svg>
     )
   }

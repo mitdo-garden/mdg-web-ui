@@ -1,4 +1,4 @@
-/** The lawn around the beds: where the tempos that are not plants stand, and how the animals run about. */
+/** The lawn around the beds: where the animals live, and how they run about. */
 import { rand } from './shapes3d.js'
 
 const TAU = Math.PI * 2
@@ -8,7 +8,7 @@ const LEASH = 5 // how far an animal goes from its place
 /** Is there grass at this point, at least `room` away from every bed? */
 export const onLawn = (plots, x, z, room) => plots.every((p) => Math.abs(x - p.x) > p.w / 2 + room || Math.abs(z - p.z) > p.d / 2 + room)
 
-/** The radius the garden needs, so that `count` animals and things have room beside the beds. */
+/** The radius the garden needs, so that `count` animals have room beside the beds. */
 export function radiusFor(plots, radius, count) {
   if (!count) return radius
   let r = Math.max(5, radius)
@@ -43,9 +43,9 @@ export function placeOutside(list, plots, radius) {
 
 /**
  * The animals. Each runs to a spot nearby, looks round for a moment, and runs on; `slow` ones are due and walk.
- * `beasts`: [{ id, kind, slow, x, z, facing, home: { x, z } }], changed in place. `things`: places to keep away from.
+ * `beasts`: [{ id, kind, slow, x, z, facing, home: { x, z } }], changed in place.
  */
-export function createHerd(beasts, { plots, things, radius }) {
+export function createHerd(beasts, { plots, radius }) {
   for (const b of beasts) Object.assign(b, { rest: rand(b.id) * 0.6, goal: null, stride: rand(b.id) * 6, hop: 0 })
 
   function clearWay(b, x, z) {
@@ -54,7 +54,7 @@ export function createHerd(beasts, { plots, things, radius }) {
     const steps = Math.ceil(Math.hypot(x - b.x, z - b.z) / 0.25)
     for (let i = 1; i <= steps; i++) {
       const [px, pz] = [b.x + ((x - b.x) * i) / steps, b.z + ((z - b.z) * i) / steps]
-      if (!onLawn(plots, px, pz, 0.95) || things.some((o) => Math.hypot(o.x - px, o.z - pz) < 0.95)) return false
+      if (!onLawn(plots, px, pz, 0.95)) return false
     }
     return true
   }

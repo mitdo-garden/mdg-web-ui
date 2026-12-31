@@ -4,6 +4,7 @@
  * frame (reduced motion) is simply one moment of it.
  */
 import * as THREE from 'three'
+import { animalGeometry } from './animals3d.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ball, mapleLeaf, ovalLeaf, paint, rand } from './shapes3d.js'
 
@@ -71,21 +72,8 @@ function head(path, i, s) {
   spot.rotation.set(0, -Math.atan2(z2 - z, x2 - x), Math.max(-0.5, Math.min(0.5, Math.atan2(y2 - y, Math.hypot(x2 - x, z2 - z)))), 'YXZ')
 }
 
-function rabbitGeometry(fur, pale) {
-  const parts = [
-    ball(0.16, fur, 0, 0.17, 0, 0.92), ball(0.125, fur, -0.11, 0.15, 0, 1), ball(0.1, fur, 0.18, 0.29, 0),
-    ball(0.055, pale, -0.235, 0.17, 0), ball(0.03, pale, 0.27, 0.27, 0),
-  ]
-  for (const side of [-1, 1]) {
-    parts.push(paint(new THREE.SphereGeometry(0.5, 6, 5).scale(0.06, 0.24, 0.05).rotateZ(0.35).translate(0.12, 0.46, side * 0.045), fur))
-    parts.push(paint(new THREE.SphereGeometry(0.5, 6, 5).scale(0.2, 0.08, 0.08).translate(-0.04, 0.04, side * 0.1), fur))
-    parts.push(paint(new THREE.OctahedronGeometry(0.016).translate(0.245, 0.315, side * 0.065), '#1c1512'))
-  }
-  return mergeGeometries(parts)
-}
-
 /** `smoke`: where the chimney ends. `trees`: in spring the blossom sheds petals, in autumn every leafy tree sheds. */
-export function createLife({ land, look, dark, plots, trees, smoke, material, rabbits = 3 }) {
+export function createLife({ land, look, dark, plots, trees, smoke, material, fur, rabbits = 3 }) {
   const group = new THREE.Group()
   const steps = []
   const { inner, outer, scale } = land
@@ -174,7 +162,9 @@ export function createLife({ land, look, dark, plots, trees, smoke, material, ra
   }
 
   /* Without animals among the tempos, rabbits hop along the lawn between the beds and the path, then stop to nibble */
-  const warren = crowd(group, rabbitGeometry(look.fur[0], look.fur[1]), material, Math.max(1, rabbits), true)
+  const rabbit = animalGeometry('rabbit', 3, 0).rotateY(Math.PI / 2)
+  rabbit.morphAttributes = {}
+  const warren = crowd(group, rabbit, fur, Math.max(1, rabbits), true)
   warren.count = rabbits
   const lane = inner + 0.35
   steps.push((s) => {
@@ -191,7 +181,7 @@ export function createLife({ land, look, dark, plots, trees, smoke, material, ra
       const d = lane + Math.sin(a * 5 + i) * 0.22
       spot.position.set(Math.cos(a) * d, air * 0.26 * scale, Math.sin(a) * d)
       spot.rotation.set(0, -a - (way * Math.PI) / 2, go < 1 ? Math.cos(inHop * Math.PI) * 0.28 : -Math.abs(Math.sin(s * 5)) * 0.07, 'YXZ')
-      spot.scale.setScalar(1.15 * scale)
+      spot.scale.setScalar(0.75 * scale)
       spot.updateMatrix()
       warren.setMatrixAt(i, spot.matrix)
     }
