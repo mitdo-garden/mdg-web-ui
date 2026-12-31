@@ -2,7 +2,8 @@
  * Garden layout, worked out in the browser from tags. Nothing here is stored:
  * a bed is only a tag, or a combination of tags, that several loaded tempos share.
  */
-import { SPECIES } from './components/Plant.jsx'
+import { KINDS, OTHERS, SPECIES } from './components/Plant.jsx'
+import { ANIMALS, THINGS } from './creatures.js'
 import { DAY, isDue, rel } from './lib.js'
 
 export const MIXED = 'Mixed border'
@@ -110,10 +111,20 @@ export function groupBeds(tempos = []) {
     .map((bed) => ({ ...bed, due: bed.tempos.filter(isDue).length }))
 }
 
+/** What a topic grows: mostly its own plant, with three other plants. An animal and a garden thing live on the lawn outside. */
+function mixFor(key, keep) {
+  const lead = speciesFor(key, keep)
+  const start = hash(`${key}+`)
+  const from = (list, n) => list.filter((kind) => kind !== lead)[(start + n) % list.filter((kind) => kind !== lead).length]
+  const flowers = SPECIES.filter((kind) => !OTHERS.includes(kind))
+  return [lead, lead, from(flowers, 0), from(flowers, 5), from(OTHERS, 0), from(ANIMALS, 0), from(THINGS, 0)]
+}
+
 /**
- * Flower for one tempo. The mixed border and open ground grow a bit of everything.
- * Pass `keep` false for a draft, so a tag that is never planted claims no flower.
+ * Plant, animal or garden thing for one tempo. The mixed border and open ground grow a bit of everything.
+ * Pass `keep` false for a draft, so a tag that is never planted claims no plant.
  */
 export function flowerOf(bed, tempo, keep = true) {
-  return bed?.tag ? speciesFor(bed.tag, keep) : SPECIES[hash(tempo.id) % SPECIES.length]
+  const kinds = bed?.tag ? mixFor(bed.tag, keep) : KINDS
+  return kinds[hash(`${tempo.id}*`) % kinds.length]
 }

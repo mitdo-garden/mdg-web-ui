@@ -30,8 +30,8 @@ A **tempo** is the reviewed unit (`type: "tempo"`). The UI is **tempos only** â€
 
 ## Rules that the UI already enforces
 
-- The list is a garden and shows tempos only. There is no map position. Beds are computed in the browser from shared tags (`src/beds.js`): a tempo stands in the bed of its most shared tag, tags used once share the mixed border. A bed with more than 24 tempos splits into tag combinations (`aws + ecs`) that keep the topic's flower. Beds are never stored and are not collections.
-- A plant shows real data: growth stage is confidence, drooping is due, straw colour is overdue by more than a day. The flower kind only marks the topic. The garden is 3D only. Clicking a plant opens its detail popup directly, with no card in between. Positions are computed, never saved. Picking is done in screen pixels (`under` in `src/garden3d.js`), and labels too small to read are hidden until the plant is pointed at.
+- The list is a garden and shows tempos only. There is no map position. Beds are computed in the browser from shared tags (`src/beds.js`): a tempo stands in the bed of its most shared tag, tags used once share the mixed border. A bed with more than 24 tempos splits into tag combinations (`aws + ecs`) that keep the topic's plants. Beds are never stored and are not collections.
+- A plant shows real data: growth stage is confidence (sprout, seedling, first bud, first flower, full bloom), drooping is due, straw colour is overdue by more than a day. Low and high confidence must look very different at a glance: small and dull against tall, deep green and full of flowers or fruit. The kind of plant only marks the topic: a bed holds only plants, mostly the topic's own with three others. Some tempos of a topic are an animal or a garden thing such as a birdhouse (`flowerOf`); those are outside the beds, on the lawn. Animals are never babies: level 1 is an egg or a small, pale animal, level 5 a big, bright one with a flower garland. They run about, and stop when pointed at, so that they can be clicked; due ones walk slower, straw coloured and with sleepy eyes. Every animal moves, only eggs stay in place. Every animal running on the lawn is a tempo. The garden is 3D only. Clicking a plant opens its detail popup directly, with no card in between. Positions are computed, never saved. Picking is done in screen pixels (`under` in `src/garden3d.js`), and labels too small to read are hidden until the plant is pointed at.
 - Add a tempo by name. Delete sits in the detail popup. Opening a tempo navigates to `/tempos/:id` and shows the detail popup over the current screen. Tabs are `/content`, `/examples`, `/review`, and `/reminder` on that same popup; without one it opens the first tab it shows. Do not place tempos by clicking a canvas.
 - Tags are lowercase tokens on tempos. The list filter searches tags with `GET /tags` as you type and shows each full name. The tag field on a tempo searches existing tags the same way and can add a new one. Replacing tags with `[]` must stick.
 - On a phone (`max-width:860px` or `max-height:500px`, also in `src/phone.js`) the sidebar becomes a bottom bar, the garden's tools sit in two rows on top, Plant and seasons at the bottom, and an upright screen gets taller bed rows.
@@ -62,7 +62,10 @@ src/store.jsx         reducer + localStorage
 src/data.js           DEFAULT_SETTINGS + settleTempos (no seed garden)
 src/lib.js            schedule (SM-2-lite), labels
 src/theme.js          dark mode
-src/beds.js           groups loaded tempos into beds by tag; flower per topic
+src/beds.js           groups loaded tempos into beds by tag; plants per topic
+src/creatures.js      animals and garden things as lists of shapes, for the 3D garden and the flat drawings
+src/outdoors3d.js     places on the lawn, and how the animals run about
+src/plants3d.js       the plants of the 3D garden; each kind is also drawn flat in src/components/Plant.jsx
 src/garden.css        garden and walk styles
 src/components/TempoMap.jsx    toolbar, 3D garden, create and walk
 src/components/Plant.jsx       SVG plant for the popup and the walk; colors shared with 3D

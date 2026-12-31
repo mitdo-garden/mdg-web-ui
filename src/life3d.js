@@ -85,7 +85,7 @@ function rabbitGeometry(fur, pale) {
 }
 
 /** `smoke`: where the chimney ends. `trees`: in spring the blossom sheds petals, in autumn every leafy tree sheds. */
-export function createLife({ land, look, dark, plots, trees, smoke, material }) {
+export function createLife({ land, look, dark, plots, trees, smoke, material, rabbits = 3 }) {
   const group = new THREE.Group()
   const steps = []
   const { inner, outer, scale } = land
@@ -173,9 +173,9 @@ export function createLife({ land, look, dark, plots, trees, smoke, material }) 
     })
   }
 
-  /* Rabbits hop along the lawn between the beds and the path, then stop to nibble */
-  const rabbits = 3
-  const warren = crowd(group, rabbitGeometry(look.fur[0], look.fur[1]), material, rabbits, true)
+  /* Without animals among the tempos, rabbits hop along the lawn between the beds and the path, then stop to nibble */
+  const warren = crowd(group, rabbitGeometry(look.fur[0], look.fur[1]), material, Math.max(1, rabbits), true)
+  warren.count = rabbits
   const lane = inner + 0.35
   steps.push((s) => {
     for (let i = 0; i < rabbits; i++) {

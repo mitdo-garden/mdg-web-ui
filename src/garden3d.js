@@ -5,122 +5,23 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { LOOK, STRAW, mix } from './components/Plant.jsx'
 import { hash } from './beds.js'
 import { CHIMNEY, LANTERN, cabinParts, seasonParts } from './cabin3d.js'
+import { ANIMALS, HATCHES, THINGS } from './creatures.js'
 import { groundGeometry, landFor, undergrowth, woodland } from './landscape3d.js'
 import { createLife, windy } from './life3d.js'
 import { lookFor } from './looks3d.js'
-import { ball, blade, fern, grassTuft, paint, rand, shrub, stone } from './shapes3d.js'
+import { createHerd, placeOutside, radiusFor } from './outdoors3d.js'
+import { plantGeometry } from './plants3d.js'
+import { ball, fern, grassTuft, paint, rand, shrub, stone } from './shapes3d.js'
 
 const GAP = 1.55
 const SOIL_Y = 0.42
 const SIDE = 2 // between beds in a row
 const AISLE = 2.3 // between rows
-const HEIGHT = [0.3, 0.62, 1, 1.35, 1.6]
-const UP = new THREE.Vector3(0, 1, 0)
+const LABEL = 0.55 // in front of the plant
 
 const METER = ['#c9897c', '#c9897c', '#c6a15a', '#8fa07a', '#8fa07a']
-
-/* ---------- geometry ---------- */
-
-function petals(n, len, width, color, tilt, start = 0, inner = 0) {
-  return Array.from({ length: n }, (_, i) => {
-    const g = new THREE.SphereGeometry(0.5, 7, 5).scale(len, 0.05, width).translate(len / 2, 0, 0).rotateZ(tilt).translate(inner, 0, 0)
-    return paint(g.rotateY(start + (i / n) * Math.PI * 2), color)
-  })
-}
-
-/** Flower at the origin, opening upwards. */
-function bloom(kind, [petal, shade, core]) {
-  switch (kind) {
-    case 'poppy':
-      return [...petals(5, 0.3, 0.3, petal, 0.55), ...petals(5, 0.24, 0.24, shade, 0.85, 0.6), ball(0.08, core, 0, 0.06)]
-    case 'sunflower':
-      return [...petals(15, 0.26, 0.1, petal, 0.18, 0, 0.13), ...petals(15, 0.25, 0.1, shade, 0.02, 0.2, 0.13), paint(new THREE.CylinderGeometry(0.17, 0.14, 0.09, 14), core)]
-    case 'daisy':
-      return [...petals(12, 0.25, 0.09, petal, 0.15, 0, 0.06), ball(0.1, core, 0, 0.03, 0, 0.6)]
-    case 'marigold':
-      return [...petals(11, 0.24, 0.15, shade, 0.2), ...petals(9, 0.2, 0.14, petal, 0.65, 0.3), ...petals(6, 0.15, 0.1, petal, 1.1, 0.1), ball(0.06, core, 0, 0.09)]
-    case 'tulip':
-      return [...petals(3, 0.4, 0.27, shade, 1.32, 0, 0.05), ...petals(3, 0.42, 0.27, petal, 1.24, Math.PI / 3, 0.06), ball(0.1, petal, 0, 0.04)]
-    case 'allium':
-      return [
-        ball(0.2, shade, 0, 0.18),
-        ...Array.from({ length: 34 }, (_, i) => {
-          const y = 1 - ((i + 0.5) / 34) * 2
-          const r = Math.sqrt(1 - y * y)
-          const a = i * 2.4
-          return paint(new THREE.IcosahedronGeometry(0.052).translate(Math.cos(a) * r * 0.25, 0.18 + y * 0.25, Math.sin(a) * r * 0.25), i % 4 ? petal : core)
-        }),
-      ]
-    case 'lavender':
-      return Array.from({ length: 24 }, (_, i) => {
-        const a = i * 2.1
-        const k = i / 24
-        return paint(new THREE.OctahedronGeometry(0.075 * (1 - k * 0.45)).translate(Math.cos(a) * 0.075 * (1 - k * 0.6), k * 0.6 - 0.12, Math.sin(a) * 0.075 * (1 - k * 0.6)), i % 2 ? petal : shade)
-      })
-    default: // bluebell
-      return Array.from({ length: 9 }, (_, i) => {
-        const a = i * 2.3
-        const k = i / 9
-        const r = 0.16 * (1 - k * 0.55)
-        return paint(new THREE.ConeGeometry(0.085 * (1 - k * 0.4), 0.17 * (1 - k * 0.3), 6).translate(Math.cos(a) * r, k * 0.62 - 0.14, Math.sin(a) * r), i % 2 ? petal : shade)
-      })
-  }
-}
-
-function bud(c, green) {
-  return [ball(0.1, c[0], 0, 0.1, 0, 1.6), ball(0.105, green, 0, 0.02, 0, 0.9)]
-}
-
-function stalk({ h, lean, turn, kind, c, green, leaves, head, droop }) {
-  const out = []
-  const dir = new THREE.Vector3(Math.cos(turn), 0, Math.sin(turn))
-  const at = (side, y) => dir.clone().multiplyScalar(side).setY(y)
-  const curve = droop
-    ? new THREE.CubicBezierCurve3(at(0, 0), at(0, h * 0.8), at(lean + h * 0.12, h * 1.12), at(lean + h * 0.32, h * 0.62))
-    : new THREE.QuadraticBezierCurve3(at(0, 0), at(0, h * 0.6), at(lean, h))
-  out.push(paint(new THREE.TubeGeometry(curve, 9, h > 0.8 ? 0.032 : 0.022, 5), green[1]))
-  const shape = LOOK[kind][3]
-  for (let i = 0; i < leaves; i++) {
-    const k = 0.1 + (i / leaves) * 0.6
-    const p = curve.getPoint(k * (droop ? 0.6 : 1))
-    const len = (0.2 + h * 0.17) * (1 - k * 0.4) * (shape === 'blade' ? 1.35 : 1)
-    const wide = len * { blade: 0.24, round: 0.75, feather: 0.42, broad: 0.55 }[shape]
-    const tilt = droop ? -0.5 : shape === 'blade' ? 0.95 : 0.4
-    out.push(blade(len, wide, green[i % 2], tilt, turn + i * 2.4).translate(p.x, p.y, p.z))
-  }
-  if (head) {
-    const tip = curve.getPoint(1)
-    const facing = droop ? curve.getTangent(1) : at(lean * 0.6, 1).add(new THREE.Vector3(0, 0, 0.55)).normalize()
-    const m = new THREE.Matrix4().compose(tip, new THREE.Quaternion().setFromUnitVectors(UP, facing.normalize()), new THREE.Vector3(1, 1, 1).multiplyScalar(head.size))
-    for (const g of head.open ? bloom(kind, c) : bud(c, green[0])) out.push(g.applyMatrix4(m))
-  }
-  return out
-}
-
-/** One merged mesh per plant keeps a big garden cheap to draw. */
-function plantGeometry(kind, level, thirst, variant) {
-  const dry = [0, 0.28, 0.62][thirst]
-  const c = LOOK[kind].slice(0, 3).map((hex) => mix(hex, STRAW, dry * 0.8))
-  const green = ['#7aad50', '#558a3e'].map((hex) => mix(hex, STRAW, dry))
-  const h = HEIGHT[level - 1] * (0.92 + variant * 0.05)
-  const turn = variant * 1.7
-  const base = { kind, c, green, droop: thirst > 0 }
-  const open = level === 5
-  const parts = stalk({ ...base, h, lean: 0.06, turn, leaves: [2, 4, 6, 6, 6][level - 1], head: level >= 4 ? { open, size: open ? 1.15 : 1.1 } : null })
-  const sides = [0, 0, 3, 2, 3][level - 1]
-  for (let i = 0; i < sides; i++) {
-    parts.push(...stalk({
-      ...base, h: h * (0.58 + i * 0.07), lean: 0.3, turn: turn + 0.8 + (i / sides) * Math.PI * 2, leaves: 3,
-      head: level >= 4 ? { open, size: 0.72 } : null,
-    }))
-  }
-  const merged = mergeGeometries(parts)
-  parts.forEach((g) => g.dispose())
-  return merged
-}
 
 /* ---------- beds ---------- */
 
@@ -237,9 +138,13 @@ function label(look, { name, when = '', meter = 0, thirsty = false, big = false 
 
 /* ---------- layout ---------- */
 
+const isPlant = (t) => !ANIMALS.includes(t.kind) && !THINGS.includes(t.kind)
+
 /** Beds side by side in rows, about as wide as the view. `tall` is for an upright phone. */
 export function layoutBeds(beds, tall = false) {
-  const plots = beds.map((bed) => {
+  // Only plants stand in a bed. Animals and things are outside, on the lawn.
+  const outside = beds.flatMap((bed) => bed.tempos.filter((t) => !isPlant(t)).map((t) => ({ ...t, bed: bed.key })))
+  const plots = beds.map((bed) => ({ ...bed, tempos: bed.tempos.filter(isPlant) })).filter((bed) => bed.tempos.length).map((bed) => {
     const cols = Math.max(1, Math.ceil(Math.sqrt(bed.tempos.length * (tall ? 1.1 : 1.7))))
     const rows = Math.ceil(bed.tempos.length / cols)
     return { bed, cols, rows, w: Math.max(2, cols) * GAP + 0.4, d: rows * GAP + 0.5 }
@@ -267,7 +172,7 @@ export function layoutBeds(beds, tall = false) {
     }
     z += line.d + AISLE
   }
-  return { plots, radius: Math.hypot(width, Math.max(3, depth)) / 2 }
+  return { plots, outside, radius: radiusFor(plots, Math.hypot(width, Math.max(3, depth)) / 2, outside.length) }
 }
 
 /* ---------- scene ---------- */
@@ -300,7 +205,7 @@ export function createGarden(host, { onPick }) {
   const cache = new Map()
   const seen = new Map()
   let content = null
-  let plan = { plots: [], radius: 6 }
+  let plan = { plots: [], outside: [], radius: 6 }
   let ring = null
   let marked = null
   let hovered = null
@@ -318,6 +223,9 @@ export function createGarden(host, { onPick }) {
   let overviewReach = 0
   let tall = false
   let drawn = null
+  let herd = null
+  let last = 0
+  const beasts = new Map() // where the animals are now, kept when the garden is drawn again
 
   const geometryFor = (kind, level, thirst, variant) => {
     const key = `${kind}-${level}-${thirst}-${variant}`
@@ -375,7 +283,7 @@ export function createGarden(host, { onPick }) {
 
     life = createLife({
       land, look, dark, plots: plan.plots, smoke: home(...CHIMNEY), material: solid,
-      trees: woods.spots,
+      trees: woods.spots, rabbits: plan.outside.some((t) => ANIMALS.includes(t.kind)) ? 0 : 3,
     })
     content.add(life.group)
 
@@ -440,6 +348,25 @@ export function createGarden(host, { onPick }) {
 
     const now = performance.now()
     let order = 0
+    /** One tempo with its label, standing on `ground`. */
+    const put = (t, px, pz, ground, seed) => {
+      const mesh = new THREE.Mesh(geometryFor(t.kind, t.stage, t.thirst, seed % 4), solid)
+      mesh.position.set(px, ground ? ground - 0.02 : 0, pz)
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      const tag = label(look, { name: t.name, when: t.when, meter: t.stage, thirsty: t.thirst > 0 })
+      tag.position.set(px, ground + 0.2, pz + LABEL)
+      content.add(mesh, tag)
+      const changed = seen.get(t.id) !== t.stage
+      seen.set(t.id, t.stage)
+      const p = {
+        mesh, tag, ground, bed: t.bed, home: tag.position.clone(), top: mesh.geometry.boundingBox.max.y, phase: seed % 63,
+        moves: isPlant(t) ? 'plant' : ANIMALS.includes(t.kind) ? 'animal' : '', born: changed && !calm ? now + Math.min(900, order * 35) : 0,
+      }
+      plants.set(t.id, p)
+      order += 1
+      return p
+    }
     for (const p of plan.plots) {
       const { x, z, d } = p
       add(bedParts(p, look))
@@ -459,19 +386,28 @@ export function createGarden(host, { onPick }) {
         const px = x + ((i % p.cols) - (inRow - 1) / 2) * GAP
         const pz = z - d / 2 + 0.25 + GAP * (row + 0.42)
         const seed = hash(t.id)
-        const mesh = new THREE.Mesh(geometryFor(t.kind, t.stage, t.thirst, seed % 4), solid)
-        mesh.position.set(px, SOIL_Y - 0.02, pz)
-        mesh.castShadow = true
-        mesh.receiveShadow = true
-        const tag = label(look, { name: t.name, when: t.when, meter: t.stage, thirsty: t.thirst > 0 })
-        tag.position.set(px, SOIL_Y + 0.2, pz + 0.55)
-        content.add(mesh, tag)
-        const changed = seen.get(t.id) !== t.stage
-        seen.set(t.id, t.stage)
-        plants.set(t.id, { mesh, tag, home: tag.position.clone(), top: HEIGHT[t.stage - 1] * (t.thirst ? 0.85 : 1.1) + (t.stage > 3 && !t.thirst ? 0.2 : 0), phase: seed % 63, born: changed && !calm ? now + Math.min(900, order * 35) : 0 })
-        order += 1
+        put(t, px, pz, SOIL_Y, seed)
       })
     }
+
+    // Outside: things and eggs stand still, every animal runs about.
+    const places = placeOutside(plan.outside, plan.plots, plan.radius)
+    const herded = []
+    for (const t of plan.outside) {
+      const home = places.get(t.id)
+      const beast = ANIMALS.includes(t.kind)
+      const roams = beast && !(t.stage === 1 && HATCHES.includes(t.kind))
+      const was = beasts.get(t.id)
+      const stays = roams && was && Math.hypot(was.home.x - home.x, was.home.z - home.z) < 0.01
+      const at = stays ? was : { id: t.id, kind: t.kind, x: home.x, z: home.z, home, facing: beast ? (rand(t.id) - 0.5) * 1.8 : 0 }
+      at.slow = t.thirst > 0
+      if (roams) { herded.push(at); beasts.set(t.id, at) } else beasts.delete(t.id)
+      const p = put(t, at.x, at.z, 0, hash(t.id))
+      p.mesh.rotation.set(0, at.facing, 0, 'YXZ')
+      if (roams) p.beast = at
+    }
+    for (const id of beasts.keys()) if (!plants.has(id)) beasts.delete(id)
+    herd = createHerd(herded, { plots: plan.plots, radius: plan.radius, things: plan.outside.filter((t) => !herded.some((b) => b.id === t.id)).map((t) => places.get(t.id)) })
 
     ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 6, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: look.thirst }))
     ring.visible = false
@@ -490,7 +426,7 @@ export function createGarden(host, { onPick }) {
     const p = plants.get(id)
     if (!ring) return
     ring.visible = Boolean(p)
-    if (p) ring.position.set(p.mesh.position.x, SOIL_Y + 0.02, p.mesh.position.z)
+    if (p) ring.position.set(p.mesh.position.x, p.ground + 0.04, p.mesh.position.z)
     draw()
   }
 
@@ -513,7 +449,7 @@ export function createGarden(host, { onPick }) {
     camera.updateMatrixWorld()
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
     for (const [id, p] of plants) {
-      const { tag, home, mesh, top } = p
+      const { tag, home, mesh, top, ground } = p
       const [w, h] = tag.userData.size
       const on = id === marked
       const rest = onScreen(home)
@@ -525,7 +461,7 @@ export function createGarden(host, { onPick }) {
         grow = Math.max(1, 66 / (h * rest.ppu))
         tag.position.addScaledVector(up, (-h * (grow - 1)) / 2)
       } else if (on) {
-        tag.position.set(mesh.position.x, SOIL_Y + top, mesh.position.z)
+        tag.position.set(mesh.position.x, ground + top, mesh.position.z)
         const { ppu } = onScreen(tag.position)
         grow = Math.max(1, 66 / (h * ppu))
         tag.position.y += h * grow * 0.5 + 12 / ppu
@@ -592,6 +528,7 @@ export function createGarden(host, { onPick }) {
     const target = new THREE.Vector3(0, 0.3, 0.6)
     const eye = new THREE.PerspectiveCamera(camera.fov, camera.aspect, 0.1, 1000)
     const corners = plan.plots.flatMap((p) => [-1, 1].flatMap((a) => [-1, 1].map((b) => new THREE.Vector3(p.x + (a * p.w) / 2, 0.4, p.z + (b * p.d) / 2 + (b > 0 ? 1.1 : 0)))))
+    for (const p of plants.values()) if (!p.ground) corners.push(new THREE.Vector3(p.beast?.home.x ?? p.mesh.position.x, 0.4, p.beast?.home.z ?? p.mesh.position.z))
     const ridge = new THREE.Vector3(0, 3.3 * land.scale, land.cabin)
     let dist = 9
     for (; dist < 200; dist *= 1.05) {
@@ -608,7 +545,12 @@ export function createGarden(host, { onPick }) {
 
   function focusBed(key) {
     const p = plan.plots.find((x) => x.bed.key === key)
-    if (!p) return
+    if (!p) {
+      // Nothing planted there: all of this topic is out on the lawn.
+      const [id] = [...plants].find(([, x]) => x.bed === key) || []
+      if (id) visit(id)
+      return
+    }
     const dist = distanceFor(Math.max(p.w * 0.36, p.d * 0.62)) + 2
     moveTo(new THREE.Vector3(p.x, 0.8, p.z), new THREE.Vector3(p.x + dist * 0.12, 0.8 + dist * 0.42, p.z + dist * 0.88))
   }
@@ -639,12 +581,25 @@ export function createGarden(host, { onPick }) {
     controls.update()
     camera.updateMatrixWorld()
     followPointer()
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
+    last = now
     if (!calm) {
       const s = now / 1000
+      herd?.(dt, marked, Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z))
       for (const p of plants.values()) {
         const k = p.born ? Math.min(1, Math.max(0.01, (now - p.born) / 700)) : 1
         p.mesh.scale.setScalar(k === 1 ? (p === plants.get(marked) ? 1.12 : 1) : 1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2)
-        p.mesh.rotation.z = Math.sin(s * 1.1 + p.phase) * 0.028
+        if (p.moves === 'plant') p.mesh.rotation.z = Math.sin(s * 1.1 + p.phase) * 0.028
+        else if (p.moves) {
+          p.mesh.scale.y *= 1 + Math.sin(s * (p.beast ? 2.2 : 1.2) + p.phase) * 0.022
+          if (p.beast) {
+            const { x, z, facing, hop, stride } = p.beast
+            const size = p.top * 0.26
+            p.mesh.position.set(x, Math.abs(Math.sin(stride)) * hop * size, z)
+            p.mesh.rotation.set(-Math.cos(stride * (hop === 1 ? 2 : 1)) * hop * 0.22, facing, 0)
+            p.home.set(x, 0.2, z + LABEL)
+          }
+        }
       }
       if (fireflies) {
         fireflies.rotation.y = s * 0.03
@@ -713,7 +668,7 @@ export function createGarden(host, { onPick }) {
         const depth = inside(p.tag, x, y, p.home, p.tag.userData.size)
         if (depth && depth / 1e4 - 1 < score) { score = depth / 1e4 - 1; best = { id } }
       }
-      const head = onScreen(p.mesh.position.clone().setY(SOIL_Y + p.top))
+      const head = onScreen(p.mesh.position.clone().setY(p.ground + p.top))
       const dx = head.x - foot.x
       const dy = head.y - foot.y
       const k = Math.min(1, Math.max(0, ((x - foot.x) * dx + (y - foot.y) * dy) / (dx * dx + dy * dy || 1)))
