@@ -328,6 +328,9 @@ export function mapToGarden(map) {
   }
 }
 
+/** Kept with the loaded list, which stays on screen for a moment after the filter itself has changed. */
+const isFiltered = (params) => Boolean(params.q || params.tag || params.tags?.length || params.due)
+
 function gardenLoadKey(params = {}) {
   return JSON.stringify({
     q: params.q || '',
@@ -372,6 +375,7 @@ export async function loadGarden(dispatch, params = {}) {
     })
   }
   const garden = await pending
+  garden.mapMeta.filtered = isFiltered(params)
   dispatch({ type: 'replaceGarden', tempos: garden.tempos, mapMeta: garden.mapMeta })
   return {
     ok: true,
@@ -386,6 +390,7 @@ export async function loadMoreGarden(dispatch, params = {}) {
   const offset = Number.isFinite(params.offset) ? params.offset : 0
   const map = await getMap({ ...params, limit: params.limit ?? MAP_PAGE_SIZE, offset })
   const garden = mapToGarden(map)
+  garden.mapMeta.filtered = isFiltered(params)
   dispatch({ type: 'appendGarden', tempos: garden.tempos, mapMeta: garden.mapMeta })
   return {
     ok: true,

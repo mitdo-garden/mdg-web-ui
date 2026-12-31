@@ -3,7 +3,7 @@
  * a bed is only a tag, or a combination of tags, that several loaded tempos share.
  */
 import { ANIMALS } from './animals3d.js'
-import { KINDS, OTHERS, SPECIES } from './components/Plant.jsx'
+import { KINDS, SPECIES } from './components/Plant.jsx'
 import { DAY, isDue, rel } from './lib.js'
 
 export const MIXED = 'Mixed border'
@@ -46,25 +46,25 @@ function speciesFor(key, keep = true) {
   return pick
 }
 
-// Each animal tempo takes the least used animal, rabbit first, and keeps it on this device.
-const HERD = 'mitdo-garden-animals'
-const tamed = new Map()
+// What a tempo was given apart from its topic's own plant: a plant or an animal, kept on this device.
+const GIVEN = 'mitdo-garden-animals' // the first version kept only animals here
+const given = new Map()
 try {
-  for (const [id, kind] of Object.entries(JSON.parse(localStorage.getItem(HERD) || '{}'))) if (ANIMALS.includes(kind)) tamed.set(id, kind)
-} catch { /* start with an empty lawn */ }
+  for (const [id, kind] of Object.entries(JSON.parse(localStorage.getItem(GIVEN) || '{}'))) if (KINDS.includes(kind)) given.set(id, kind)
+} catch { /* nothing given yet */ }
 
-function animalFor(id, keep) {
-  if (tamed.has(id)) return tamed.get(id)
-  const uses = Object.fromEntries(ANIMALS.map((kind) => [kind, 0]))
-  for (const kind of tamed.values()) uses[kind] += 1
-  const pick = ANIMALS.reduce((best, kind) => (uses[kind] < uses[best] ? kind : best))
-  if (!keep) return pick
-  tamed.set(id, pick)
+function saveGiven() {
   try {
-    localStorage.setItem(HERD, JSON.stringify(Object.fromEntries(tamed)))
-  } catch { /* the animal still holds for this visit */ }
-  return pick
+    localStorage.setItem(GIVEN, JSON.stringify(Object.fromEntries(given)))
+  } catch { /* it still holds for this visit */ }
 }
+
+const countKinds = (kinds) => {
+  const uses = Object.fromEntries(KINDS.map((kind) => [kind, 0]))
+  for (const kind of kinds) uses[kind] += 1
+  return uses
+}
+const leastUsed = (pool, uses) => pool.reduce((best, kind) => (uses[kind] < uses[best] ? kind : best))
 
 // A bed with more plants than this is split by the other tags its tempos carry.
 const CROWDED = 24
@@ -131,21 +131,58 @@ export function groupBeds(tempos = []) {
     .map((bed) => ({ ...bed, due: bed.tempos.filter(isDue).length }))
 }
 
-/** What a topic grows: mostly its own plant, with three other plants. Its animals live on the lawn outside. */
-function mixFor(key, keep) {
-  const lead = speciesFor(key, keep)
-  const start = hash(`${key}+`)
-  const from = (list, n) => list.filter((kind) => kind !== lead)[(start + n) % list.filter((kind) => kind !== lead).length]
-  const flowers = SPECIES.filter((kind) => !OTHERS.includes(kind))
-  return [lead, lead, from(flowers, 0), from(flowers, 5), from(OTHERS, 0), ANIMALS[0], ANIMALS[0]]
+/**
+ * Of 7 tempos in a topic, about 2 are its own plant, 3 another plant and 2 an animal. Without a topic, 5 are any plant.
+ * The id decides, so it never changes.
+ */
+function shareOf(bed, tempo) {
+  const slot = hash(`${tempo.id}*`) % 7
+  return slot > 4 ? ANIMALS : slot < 2 && bed?.tag ? null : SPECIES
 }
 
 /**
- * Plant or animal for one tempo. The mixed border and open ground grow a bit of everything.
+ * Plant or animal for one tempo.
  * Pass `keep` false for a draft, so a tag that is never planted claims no plant.
  */
 export function flowerOf(bed, tempo, keep = true) {
-  const kinds = bed?.tag ? mixFor(bed.tag, keep) : KINDS
-  const kind = kinds[hash(`${tempo.id}*`) % kinds.length]
-  return ANIMALS.includes(kind) ? animalFor(String(tempo.id), keep) : kind
+  const id = String(tempo.id)
+  if (given.has(id)) return given.get(id)
+  const pool = shareOf(bed, tempo)
+  if (!pool) return speciesFor(bed.tag, keep)
+  const kind = leastUsed(pool, countKinds([...given.values(), ...planted.values()]))
+  if (keep) { given.set(id, kind); saveGiven() }
+  return kind
+}
+
+/**
+ * Makes sure that every plant grows somewhere in the garden, and every animal lives there, as soon as there are as many
+ * tempos for them as kinds. New tempos take what the garden has least of. If a kind is still missing, for example
+ * after a delete, one tempo of the most common kind changes. The best known come first, because sprouts look alike.
+ * `beds` must be the whole garden: a filtered view would seem to miss kinds.
+ */
+export function shareKinds(beds) {
+  const all = beds.flatMap((bed) => bed.tempos.map((t) => {
+    const id = String(t.id)
+    const pool = given.has(id) ? (ANIMALS.includes(given.get(id)) ? ANIMALS : SPECIES) : shareOf(bed, t)
+    return { id, pool: pool || SPECIES, own: !pool, sure: t.confidence || 0, kind: given.get(id) || (pool ? null : speciesFor(bed.tag)) }
+  })).sort((a, b) => b.sure - a.sure || (a.id < b.id ? -1 : 1))
+  const uses = countKinds(all.filter((t) => t.kind).map((t) => t.kind))
+  let changed = false
+  const give = (t, kind) => {
+    if (t.kind) uses[t.kind] -= 1
+    uses[kind] += 1
+    t.kind = kind
+    given.set(t.id, kind)
+    changed = true
+  }
+  for (const t of all) if (!t.kind) give(t, leastUsed(t.pool, uses))
+  for (const pool of [SPECIES, ANIMALS]) {
+    for (const missing of pool.filter((kind) => !uses[kind])) {
+      const most = pool.reduce((best, kind) => (uses[kind] > uses[best] ? kind : best))
+      if (uses[most] < 2) break // fewer tempos than kinds
+      const those = all.filter((t) => t.kind === most)
+      give(those.find((t) => !t.own) || those[0], missing)
+    }
+  }
+  if (changed) saveGiven()
 }

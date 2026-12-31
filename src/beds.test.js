@@ -1,41 +1,56 @@
 import { describe, expect, it } from 'vitest'
-import { flowerOf } from './beds.js'
-import { KINDS, LOOK, OTHERS, SPECIES } from './components/Plant.jsx'
+import { flowerOf, groupBeds, shareKinds } from './beds.js'
+import { KINDS, LOOK, SPECIES } from './components/Plant.jsx'
 import { ANIMALS, animalGeometry } from './animals3d.js'
 
-const many = Array.from({ length: 300 }, (_, i) => ({ id: `t${i}` }))
-const grown = (bed) => {
-  const counts = {}
-  for (const t of many) { const kind = flowerOf(bed, t); counts[kind] = (counts[kind] || 0) + 1 }
-  return Object.entries(counts).sort((a, b) => b[1] - a[1])
-}
+const garden = (name, topics, count) => groupBeds(Array.from({ length: count }, (_, i) => (
+  { id: `${name}${i}`, confidence: (i % 5) + 1, due: Date.now() + 1e9, tags: topics ? [`${name}-${i % topics}`] : [] })))
+const kindsIn = (beds) => beds.flatMap((bed) => bed.tempos.map((t) => flowerOf(bed, t)))
+const missing = (beds, list) => { const kinds = kindsIn(beds); return list.filter((kind) => !kinds.includes(kind)) }
 
-describe('plants of a bed', () => {
-  it('grows mostly one plant, with other plants and animals', () => {
-    for (const tag of ['english', 'aws', 'go', 'databases', 'b1', 'verb']) {
-      const all = grown({ tag })
-      const kinds = all.filter(([kind]) => !ANIMALS.includes(kind))
-      expect(kinds.length).toBeGreaterThanOrEqual(3)
-      expect(kinds.length).toBeLessThanOrEqual(4)
-      expect(kinds[0][1]).toBeGreaterThan(60)
-      expect(SPECIES).toContain(kinds[0][0])
-      for (const list of [OTHERS, ANIMALS]) expect(all.filter(([kind]) => list.includes(kind)).length).toBeGreaterThan(0)
+describe('what a tempo is', () => {
+  it('shows every plant and every animal, whatever the topics', () => {
+    for (const topics of [0, 1, 2, 5, 9]) {
+      for (const count of [40, 71, 300]) {
+        const beds = garden(`a${topics}-${count}-`, topics, count)
+        shareKinds(beds)
+        expect(missing(beds, KINDS)).toEqual([])
+      }
     }
   })
-  it('keeps the plant of a tempo', () => {
-    expect(many.map((t) => flowerOf({ tag: 'english' }, t))).toEqual(many.map((t) => flowerOf({ tag: 'english' }, t)))
+  it('shows all 16 plants from exactly 16 plants on, and no plant twice before', () => {
+    for (let count = 1; count < 45; count++) {
+      const beds = garden(`b${count}-`, 1, count)
+      shareKinds(beds)
+      const plants = kindsIn(beds).filter((kind) => SPECIES.includes(kind))
+      expect(new Set(plants).size).toBe(Math.min(plants.length, SPECIES.length))
+    }
   })
-  it('grows everything where there is no topic', () => {
-    expect(grown({ tag: null })).toHaveLength(KINDS.length)
+  it('fills the gap after deletes, and changes nothing else', () => {
+    const beds = garden('c', 3, 60)
+    shareKinds(beds)
+    const before = new Map(beds.flatMap((bed) => bed.tempos.map((t) => [t.id, flowerOf(bed, t)])))
+    const gone = ['rose', 'cactus', 'rabbit']
+    const left = groupBeds(beds.flatMap((bed) => bed.tempos).filter((t) => !gone.includes(before.get(t.id))))
+    shareKinds(left)
+    expect(missing(left, KINDS)).toEqual([])
+    const changed = left.flatMap((bed) => bed.tempos.filter((t) => flowerOf(bed, t) !== before.get(t.id)))
+    expect(changed).toHaveLength(3)
+  })
+  it('keeps the kind of a tempo, also when others are added', () => {
+    const list = garden('d', 4, 50)
+    shareKinds(list)
+    const before = new Map(list.flatMap((bed) => bed.tempos.map((t) => [t.id, flowerOf(bed, t)])))
+    const more = garden('d', 4, 90)
+    shareKinds(more)
+    for (const bed of more) for (const t of bed.tempos) if (before.has(t.id)) expect(flowerOf(bed, t)).toBe(before.get(t.id))
+  })
+  it('gives a topic its own plant most often', () => {
+    const beds = garden('e', 1, 90)
+    shareKinds(beds)
+    const [most, next] = SPECIES.map((kind) => kindsIn(beds).filter((k) => k === kind).length).sort((a, b) => b - a)
+    expect(most).toBeGreaterThan(next * 2)
     for (const kind of SPECIES) expect(LOOK[kind]).toHaveLength(4)
-  })
-  it('shares the animals out evenly, and each tempo keeps its own', () => {
-    const list = Array.from({ length: 400 }, (_, i) => ({ id: `new${i}` }))
-    const kinds = () => list.map((t) => flowerOf({ tag: 'go' }, t)).filter((kind) => ANIMALS.includes(kind))
-    const first = kinds()
-    const uses = ANIMALS.map((kind) => first.filter((k) => k === kind).length)
-    expect(Math.min(...uses)).toBeGreaterThan(0)
-    expect(kinds()).toEqual(first)
   })
   it('sculpts every animal, bigger when better known, standing on the ground', () => {
     for (const kind of ANIMALS) {

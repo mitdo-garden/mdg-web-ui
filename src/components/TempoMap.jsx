@@ -1,7 +1,7 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Footprints, Plus } from 'lucide-react'
 import { useStore } from '../store.jsx'
-import { flowerOf, groupBeds } from '../beds.js'
+import { flowerOf, groupBeds, shareKinds } from '../beds.js'
 import CreateTempoDialog from './CreateTempoDialog.jsx'
 import GardenWalk from './GardenWalk.jsx'
 import PlantList from './PlantList.jsx'
@@ -35,7 +35,11 @@ export default function TempoMap({
   total = 0, dueCount = 0, filtered = false,
 }) {
   const { state } = useStore()
-  const beds = useMemo(() => groupBeds(nodes || []), [nodes])
+  const beds = useMemo(() => {
+    const list = groupBeds(nodes || [])
+    if (!filtered && !state.mapMeta?.filtered) shareKinds(list)
+    return list
+  }, [nodes, filtered, state.mapMeta?.filtered])
   const [walk, setWalk] = useState(null)
   const empty = !nodes?.length
 
