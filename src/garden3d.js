@@ -96,20 +96,42 @@ function bedParts(p, look) {
 
 /* ---------- labels ---------- */
 
-function label(look, { name, when = '', meter = 0, thirsty = false, big = false }) {
+/** The whole name in lines no wider than `max`. A word that is too long alone is broken. */
+export function wrapName(name, max, widthOf) {
+  const lines = []
+  let line = ''
+  for (const word of name.trim().split(/\s+/)) {
+    const longer = line ? `${line} ${word}` : word
+    if (widthOf(longer) <= max) { line = longer; continue }
+    if (line) lines.push(line)
+    line = ''
+    for (const letter of Array.from(word)) {
+      if (line && widthOf(line + letter) > max) { lines.push(line); line = '' }
+      line += letter
+    }
+  }
+  return [...lines, line]
+}
+
+/** A long name is cut with "…", or with `full` shown whole on several lines. */
+function label(look, { name, when = '', meter = 0, thirsty = false, big = false, full = false }) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
   const font = `600 ${big ? 60 : 40}px "Iowan Old Style", Palatino, Georgia, serif`
   ctx.font = font
-  let text = name
+  const widthOf = (text) => ctx.measureText(text).width
   const max = big ? 760 : 400
-  if (ctx.measureText(text).width > max) {
-    const letters = Array.from(text)
-    while (letters.length && ctx.measureText(`${letters.join('')}…`).width > max) letters.pop()
-    text = `${letters.join('').trim()}…`
+  const cut = widthOf(name) > max
+  let lines = [name]
+  if (cut && full) lines = wrapName(name, max, widthOf)
+  else if (cut) {
+    const letters = Array.from(name)
+    while (letters.length && widthOf(`${letters.join('')}…`) > max) letters.pop()
+    lines = [`${letters.join('').trim()}…`]
   }
-  canvas.width = Math.ceil(Math.max(big ? 0 : 210, ctx.measureText(text).width) + 44)
-  canvas.height = big ? 96 : 122
+  const extra = (lines.length - 1) * 44
+  canvas.width = Math.ceil(Math.max(big ? 0 : 210, ...lines.map(widthOf)) + 44)
+  canvas.height = (big ? 96 : 122) + extra
   ctx.fillStyle = look.plate
   ctx.beginPath()
   ctx.roundRect(0, 0, canvas.width, canvas.height, 16)
@@ -118,13 +140,13 @@ function label(look, { name, when = '', meter = 0, thirsty = false, big = false 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = thirsty ? look.thirst : look.ink
-  ctx.fillText(text, canvas.width / 2, big ? 50 : 34)
+  lines.forEach((text, i) => ctx.fillText(text, canvas.width / 2, (big ? 50 : 34) + i * 44))
   if (meter) {
     ctx.font = font.replace('600 40px', '500 27px')
-    ctx.fillText(when, canvas.width / 2, 71)
+    ctx.fillText(when, canvas.width / 2, 71 + extra)
     for (let i = 0; i < 5; i++) {
       ctx.fillStyle = i < meter ? METER[meter - 1] : look.empty
-      ctx.fillRect(canvas.width / 2 - 70 + i * 29, 98, 24, 9)
+      ctx.fillRect(canvas.width / 2 - 70 + i * 29, 98 + extra, 24, 9)
     }
   }
   const map = new THREE.CanvasTexture(canvas)
@@ -133,6 +155,7 @@ function label(look, { name, when = '', meter = 0, thirsty = false, big = false 
   const s = big ? 0.0046 : 0.0031
   sprite.scale.set(canvas.width * s, canvas.height * s, 1)
   sprite.userData.size = [canvas.width * s, canvas.height * s]
+  sprite.userData.cut = cut
   return sprite
 }
 
@@ -355,13 +378,14 @@ export function createGarden(host, { onPick }) {
       mesh.position.set(px, ground ? ground - 0.02 : 0, pz)
       mesh.castShadow = true
       mesh.receiveShadow = true
-      const tag = label(look, { name: t.name, when: t.when, meter: t.stage, thirsty: t.thirst > 0 })
+      const words = { name: t.name, when: t.when, meter: t.stage, thirsty: t.thirst > 0 }
+      const tag = label(look, words)
       tag.position.set(px, ground + 0.2, pz + LABEL)
       content.add(mesh, tag)
       const changed = seen.get(t.id) !== t.stage
       seen.set(t.id, t.stage)
       const p = {
-        mesh, tag, ground, bed: t.bed, home: tag.position.clone(), top: mesh.geometry.boundingBox.max.y, phase: seed % 63,
+        mesh, tag, wholeTag: null, makeWhole: () => label(look, { ...words, full: true }), ground, bed: t.bed, home: tag.position.clone(), top: mesh.geometry.boundingBox.max.y, phase: seed % 63,
         moves: isPlant(t) ? 'plant' : 'animal', born: changed && !calm ? now + Math.min(900, order * 35) : 0,
       }
       plants.set(t.id, p)
@@ -426,6 +450,8 @@ export function createGarden(host, { onPick }) {
     if (!ring) return
     ring.visible = Boolean(p)
     if (p) ring.position.set(p.mesh.position.x, p.ground + 0.04, p.mesh.position.z)
+    // A cut name is drawn whole the first time its plant is pointed at.
+    if (p?.tag.userData.cut && !p.wholeTag) content.add(p.wholeTag = p.makeWhole())
     draw()
   }
 
@@ -442,33 +468,36 @@ export function createGarden(host, { onPick }) {
 
   /**
    * Labels too small to read are hidden. The plant being pointed at gets a larger
-   * one: grown where it stands, or above the plant if its label was hidden.
+   * one with its whole name: grown where it stands, or above the plant if its label was hidden.
    */
   function arrangeLabels() {
     camera.updateMatrixWorld()
     const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
     for (const [id, p] of plants) {
-      const { tag, home, mesh, top, ground } = p
-      const [w, h] = tag.userData.size
+      const { tag, wholeTag, home, mesh, top, ground } = p
+      const h = tag.userData.size[1]
       const on = id === marked
       const rest = onScreen(home)
       const shown = rest.depth > 0 && readable(tag, rest)
+      const open = (on && wholeTag) || tag
+      const [openW, openH] = open.userData.size
       let grow = 1
-      tag.position.copy(home)
+      open.position.copy(home)
       if (on && shown) {
         // The top edge stays put, so the label grows away from its plant and stays under the pointer.
         grow = Math.max(1, 66 / (h * rest.ppu))
-        tag.position.addScaledVector(up, (-h * (grow - 1)) / 2)
+        open.position.addScaledVector(up, (h - openH * grow) / 2)
       } else if (on) {
-        tag.position.set(mesh.position.x, ground + top, mesh.position.z)
-        const { ppu } = onScreen(tag.position)
+        open.position.set(mesh.position.x, ground + top, mesh.position.z)
+        const { ppu } = onScreen(open.position)
         grow = Math.max(1, 66 / (h * ppu))
-        tag.position.y += h * grow * 0.5 + 12 / ppu
+        open.position.y += openH * grow * 0.5 + 12 / ppu
       }
-      tag.scale.set(w * grow, h * grow, 1)
-      tag.visible = on || shown
-      tag.material.depthTest = !on
-      tag.renderOrder = on ? 10 : 0
+      open.scale.set(openW * grow, openH * grow, 1)
+      tag.visible = open === tag && (on || shown)
+      if (wholeTag) wholeTag.visible = open === wholeTag
+      open.material.depthTest = !on
+      open.renderOrder = on ? 10 : 0
     }
     const taken = []
     // Larger beds first: where names would cover each other, the smaller bed's name waits until you are closer.
@@ -679,7 +708,7 @@ export function createGarden(host, { onPick }) {
     if (best) return best
     // Nothing else here: the enlarged label still belongs to its plant.
     const open = plants.get(marked)
-    if (open && inside(open.tag, x, y)) return { id: marked }
+    if (open && inside(open.wholeTag || open.tag, x, y)) return { id: marked }
     const sign = signs.find((o) => o.visible && inside(o, x, y))
     return sign ? { bed: sign.userData.bed } : null
   }
